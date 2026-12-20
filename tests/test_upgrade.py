@@ -41,29 +41,30 @@ class Unconfigured(Sandbox):
 class ChangedEntries(Sandbox):
     """What a new version does when its hook command or server entry differs from the installed one."""
 
-    def install_as(self, interpreter, agent):
-        with mock.patch.object(installer, "command", lambda: [interpreter, "-I", "/old/_launch.py"]):
+    def install_as(self, agent):
+        gone = self.tmp / "old-install"  # never created: absolute on every platform, and missing
+        with mock.patch.object(installer, "command", lambda: [str(gone / "python"), "-I", str(gone / "_launch.py")]):
             installer.apply(self.config, agent)
 
     def test_old_entries_are_replaced_not_duplicated(self):
         for agent in ("claude", "codex", "antigravity", "cursor"):
             with self.subTest(agent=agent):
-                self.install_as("/old/python", agent)
+                self.install_as(agent)
                 broken = self.cli("doctor", check=False).stdout if agent != "cursor" else ""
                 if broken:
                     self.assertIn("BROKEN", broken)
-                    self.assertIn("/old/python", broken)
+                    self.assertIn("old-install", broken)
                 self.cli("setup", "--yes", "--agent", agent)
                 everything = "".join(p.read_text(encoding="utf-8") for p in self.home.rglob("*")
                                      if p.is_file() and "backups" not in p.parts)
-                self.assertNotIn("/old/python", everything)
+                self.assertNotIn("old-install", everything)
                 if agent == "claude":
                     hooks = json.loads((self.home / ".claude/settings.json").read_text())["hooks"]
                     self.assertEqual({len(v) for v in hooks.values()}, {1})
                 self.cli("uninstall", "--agent", agent)
 
     def test_an_old_entry_the_user_edited_is_not_overwritten(self):
-        self.install_as("/old/python", "codex")
+        self.install_as("codex")
         path = self.home / ".codex/hooks.json"
         path.write_text(path.read_text().replace('"timeout": 15', '"timeout": 99'))
         result = self.cli("setup", "--yes", "--agent", "codex", check=False)

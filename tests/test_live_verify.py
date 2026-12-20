@@ -49,7 +49,8 @@ class Verifier(Sandbox):
         with mock.patch.dict(os.environ, real):
             env = live_verify.environment(Path("/throwaway"))
         self.assertFalse(set(real) & set(env))
-        self.assertEqual((env["HOME"], env["USERPROFILE"]), (str(Path("/throwaway")),) * 2)
+        for name in ("HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA"):
+            self.assertIn(Path("/throwaway"), [Path(env[name]), *Path(env[name]).parents], name)
 
 
 if __name__ == "__main__":

@@ -34,7 +34,8 @@ def environment(home):
     """The caller's environment minus everything that could point an agent at real configuration."""
     drop = ("CLAUDE", "CODEX", "ANTHROPIC", "OPENAI", "LEAFBATON", "XDG_", "COPILOT", "GEMINI")
     env = {k: v for k, v in os.environ.items() if not k.startswith(drop)}
-    return {**env, "HOME": str(home), "USERPROFILE": str(home), "PYTHONPATH": str(SRC)}  # Windows reads the second
+    windows = {"USERPROFILE": home, "APPDATA": home / "AppData/Roaming", "LOCALAPPDATA": home / "AppData/Local"}
+    return {**env, "HOME": str(home), **{k: str(v) for k, v in windows.items()}, "PYTHONPATH": str(SRC)}
 
 
 def digest(text):
@@ -79,7 +80,8 @@ def steps(agent, folder):
 
 
 def evidence(folder, agent):
-    state = folder / "home/.local/state/leafbaton"
+    local = "AppData/Local/leafbaton/state" if os.name == "nt" else ".local/state/leafbaton"
+    state = folder / "home" / local
     name = {"antigravity": "agy"}.get(agent, agent)
     runtime = state / "runtime" / f"{name}.json"
     seen = json.loads(runtime.read_text()) if runtime.exists() else {}
@@ -126,6 +128,8 @@ def main():
     verify = sub.add_parser("check")
     verify.add_argument("folder")
     args = parser.parse_args()
+    if os.name == "nt":
+        raise SystemExit("The printed steps need a Unix shell. Run this on Linux, macOS or inside WSL.")
     if args.command == "prepare":
         folder = prepare(args.agent, Path(args.base))
         print(f"Test folder: {folder}{steps(args.agent, folder)}")
