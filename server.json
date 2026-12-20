@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.jyothiprajith1323/leafbaton",
+  "title": "Leafbaton",
+  "description": "Shared, local-first project memory for AI coding agents, stored as Markdown.",
+  "version": "0.1.0a2",
+  "repository": { "url": "https://github.com/jyothiprajith1323/leafbaton", "source": "github" },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "leafbaton",
+      "version": "0.1.0a2",
+      "transport": { "type": "stdio" },
+      "packageArguments": [{ "type": "positional", "value": "mcp" }]
+    }
+  ]
+}
