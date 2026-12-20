@@ -106,7 +106,7 @@ These are front ends for humans and can sit on the same files; none is a handoff
 
 ## 8. Comparison
 
-"Opt." = optional or off by default. "n/d" = not documented in the sources read.
+This analysis was written before Leafbaton was built; "the proposed tool" below means Leafbaton. "Opt." = optional or off by default. "n/d" = not documented in the sources read.
 
 | Tool | Human-readable store | Auto context via hooks | Checkpoint / handoff | Cross-process write safety | Telemetry default | Licence |
 |---|---|---|---|---|---|---|
@@ -118,7 +118,7 @@ These are front ends for humans and can sit on the same files; none is a handoff
 | MCP Memory | JSONL | n/d | n/d | Lock file | n/d | MIT/Apache-2.0 |
 | remember | No (SQLite) | n/d | Task briefs, inbox | Revision checks | n/d | Apache-2.0 |
 | Cognee | No | Yes (plugins) | Session memory | n/d | On | Apache-2.0 |
-| *Proposed (target, not built)* | Markdown only | Where hosts allow | Versioned handoffs | Lock + required revision | None | MIT or Apache-2.0 |
+| *Leafbaton (this project)* | Markdown + JSON state | Claude Code; others partly verified | Checkpoints and handoffs | Lock + revision checks | None | MIT |
 
 ## 9. Where existing tools are better
 
