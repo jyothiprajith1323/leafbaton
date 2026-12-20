@@ -43,7 +43,7 @@ leafbaton doctor
 
 "Scripted model" means the real program ran against a local stand-in for the model API. It proves the plumbing, not that a model will choose to use it.
 
-Platforms: developed and tested on Linux (WSL2). macOS and native Windows are implemented but check the CI results before relying on them.
+Platforms: developed on Linux (WSL2). The test suite passes in CI on Linux, macOS and Windows with Python 3.10 and 3.14. Real agents have only been run on Linux.
 
 ## Performance
 

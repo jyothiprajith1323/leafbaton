@@ -6,8 +6,8 @@ Each machine has its own vault and state. Installing Leafbaton on two machines d
 | --- | --- |
 | Linux (developed and tested on Ubuntu under WSL2) | tested |
 | Debian-based containers | see the Docker section |
-| macOS | implemented, not yet tested |
-| Native Windows | implemented, not yet tested |
+| macOS | test suite passes in CI; no real agent run |
+| Native Windows | test suite passes in CI; no real agent run |
 | Amazon EC2, Lightsail, other cloud VMs | ordinary Linux; not separately tested |
 
 ## Obsidian configuration
