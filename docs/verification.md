@@ -9,6 +9,9 @@
 | Install from GitHub in a clean `python:3.10-slim` container: setup, hook run, doctor, uninstall | pass (no `claude` or `codex` binaries present) | manual |
 | Release assets against `SHA256SUMS` | 4/4 match | `sha256sum -c SHA256SUMS` |
 | Lighthouse 13.9.1, live site, GitHub runner | mobile and desktop 100 in every category | Actions → Lighthouse |
+| Lighthouse 13.9.1, same site, the slow development laptop (benchmarkIndex 38; runner: about 3,000) | desktop 100; mobile performance 75, other categories 100 | manual |
+| Interactive `setup` wizard through a pseudo-terminal, temporary HOME (Cursor chosen) | pass | manual |
+| Docker image with a named volume: state survives a new container | pass | see deployment guide |
 | Benchmarks, 100 to 10,000 notes | see [benchmarks](../benchmarks/README.md) | `python3 benchmarks/run.py` |
 | Pre-publication review of files and history for private data and unsupported claims | no blocking leaks; findings fixed before publication | by a separate AI agent; not a professional security audit |
 

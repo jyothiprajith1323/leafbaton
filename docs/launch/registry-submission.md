@@ -1,6 +1,6 @@
 # PyPI and MCP Registry: ready to submit, not submitted
 
-Both need the maintainer's own account and agreement to terms. `server.json` has not been checked with `mcp-publisher validate`.
+Both need the maintainer's own account and agreement to terms. `server.json` matches the published JSON schema; `mcp-publisher validate` has not been run.
 
 ## PyPI (first)
 1. Sign in at pypi.org. In the account sidebar choose **Publishing** and add a pending publisher: project `leafbaton`, owner `jyothiprajith1323`, repository `leafbaton`, workflow `release.yml`, environment `pypi`. This does not reserve the name.

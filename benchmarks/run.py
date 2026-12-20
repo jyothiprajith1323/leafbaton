@@ -75,7 +75,12 @@ def run(size, workdir):
     random.seed(size)
     names = [f"project-{i}" for i in range(10)]
     for name in names:
-        (base / "root" / name).mkdir(parents=True)
+        folder = base / "root" / name
+        folder.mkdir(parents=True)
+        # Real projects are git repositories, and building context asks git for branch and commit.
+        git = ["git", "-C", str(folder), "-c", "user.name=b", "-c", "user.email=b@b.invalid"]
+        subprocess.run(["git", "init", "-q", str(folder)], check=True)
+        subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "start"], check=True)
         projects.locate(settings, base / "root" / name)
     for number in range(size):
         folder = base / "vault/Projects" / names[number % 10] / "Notes"
@@ -99,6 +104,11 @@ def run(size, workdir):
     counter = iter(range(1000))
     result["save_checkpoint"] = timed(lambda: client.tool(
         "save_checkpoint", project="project-0", agent="bench", completed=[f"step {next(counter)}"]), 7)
+    payload = json.dumps({"hook_event_name": "SessionStart", "session_id": "bench-hook",
+                          "cwd": str(base / "root/project-0")})
+    result["session_start_hook"] = timed(lambda: subprocess.run(
+        [sys.executable, "-m", "leafbaton", "hook", "claude"], input=payload, env=env, check=True,
+        capture_output=True, text=True), 7)
     result["server_rss_mb"] = round(rss_mb(client.process.pid), 1)
     ticks = os.sysconf("SC_CLK_TCK")
 

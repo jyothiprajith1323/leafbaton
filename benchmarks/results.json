@@ -8,36 +8,41 @@
     {
       "notes": 100,
       "server_start_to_initialized": {
-        "median_ms": 95.8,
-        "max_ms": 115.3,
+        "median_ms": 96.3,
+        "max_ms": 112.3,
         "runs": 5
       },
-      "first_search_builds_index_ms": 1051,
+      "first_search_builds_index_ms": 854,
       "search": {
         "median_ms": 3.9,
-        "max_ms": 4.7,
+        "max_ms": 4.3,
         "runs": 7
       },
       "get_context": {
-        "median_ms": 1.4,
-        "max_ms": 2.3,
+        "median_ms": 6.5,
+        "max_ms": 7.9,
         "runs": 7
       },
       "save_checkpoint": {
-        "median_ms": 221.7,
-        "max_ms": 395.7,
+        "median_ms": 264.3,
+        "max_ms": 572.2,
+        "runs": 7
+      },
+      "session_start_hook": {
+        "median_ms": 108.1,
+        "max_ms": 112.0,
         "runs": 7
       },
       "server_rss_mb": 24.1,
       "idle_cpu_seconds_over_10s": 0.0,
       "render_dashboard": {
-        "median_ms": 1.3,
-        "max_ms": 3.4,
+        "median_ms": 1.4,
+        "max_ms": 2.7,
         "runs": 5
       },
       "verify_whole_vault": {
-        "median_ms": 40.6,
-        "max_ms": 40.6,
+        "median_ms": 40.1,
+        "max_ms": 40.1,
         "runs": 1
       },
       "concurrent_appends": {
@@ -49,36 +54,41 @@
     {
       "notes": 1000,
       "server_start_to_initialized": {
-        "median_ms": 109.3,
-        "max_ms": 113.7,
+        "median_ms": 96.2,
+        "max_ms": 112.3,
         "runs": 5
       },
-      "first_search_builds_index_ms": 1347,
+      "first_search_builds_index_ms": 1918,
       "search": {
-        "median_ms": 16.8,
-        "max_ms": 18.0,
+        "median_ms": 16.1,
+        "max_ms": 17.9,
         "runs": 7
       },
       "get_context": {
-        "median_ms": 1.6,
-        "max_ms": 2.7,
+        "median_ms": 6.5,
+        "max_ms": 8.8,
         "runs": 7
       },
       "save_checkpoint": {
-        "median_ms": 155.3,
-        "max_ms": 195.1,
+        "median_ms": 247.1,
+        "max_ms": 614.1,
         "runs": 7
       },
-      "server_rss_mb": 26.7,
+      "session_start_hook": {
+        "median_ms": 109.0,
+        "max_ms": 115.4,
+        "runs": 7
+      },
+      "server_rss_mb": 26.8,
       "idle_cpu_seconds_over_10s": 0.0,
       "render_dashboard": {
-        "median_ms": 1.1,
-        "max_ms": 1.4,
+        "median_ms": 1.4,
+        "max_ms": 3.4,
         "runs": 5
       },
       "verify_whole_vault": {
-        "median_ms": 321.7,
-        "max_ms": 321.7,
+        "median_ms": 319.8,
+        "max_ms": 319.8,
         "runs": 1
       },
       "concurrent_appends": {
@@ -90,36 +100,41 @@
     {
       "notes": 10000,
       "server_start_to_initialized": {
-        "median_ms": 99.6,
-        "max_ms": 113.2,
+        "median_ms": 95.3,
+        "max_ms": 114.0,
         "runs": 5
       },
-      "first_search_builds_index_ms": 4617,
+      "first_search_builds_index_ms": 3246,
       "search": {
-        "median_ms": 145.6,
-        "max_ms": 146.9,
+        "median_ms": 142.5,
+        "max_ms": 149.5,
         "runs": 7
       },
       "get_context": {
-        "median_ms": 1.5,
-        "max_ms": 1.8,
+        "median_ms": 6.8,
+        "max_ms": 8.4,
         "runs": 7
       },
       "save_checkpoint": {
-        "median_ms": 179.5,
-        "max_ms": 545.1,
+        "median_ms": 181.8,
+        "max_ms": 1928.0,
         "runs": 7
       },
-      "server_rss_mb": 30.8,
+      "session_start_hook": {
+        "median_ms": 108.2,
+        "max_ms": 116.9,
+        "runs": 7
+      },
+      "server_rss_mb": 31.7,
       "idle_cpu_seconds_over_10s": 0.0,
       "render_dashboard": {
-        "median_ms": 1.8,
+        "median_ms": 1.3,
         "max_ms": 1.9,
         "runs": 5
       },
       "verify_whole_vault": {
-        "median_ms": 3458.1,
-        "max_ms": 3458.1,
+        "median_ms": 3074.6,
+        "max_ms": 3074.6,
         "runs": 1
       },
       "concurrent_appends": {

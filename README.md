@@ -47,7 +47,7 @@ Platforms: developed on Linux (WSL2). The test suite passes in CI on Linux, macO
 
 ## Performance
 
-On a 2-core laptop with a hard disk and 10,000 notes: server start 100 ms, context 1.5 ms, search 146 ms (first index 4.6 s), checkpoint 180 ms, 31 MB memory. [Method and full results](benchmarks/README.md).
+On a 2-core laptop with a hard disk and 10,000 notes: session-start hook 108 ms, context 7 ms, search 143 ms (first index 3.2 s), checkpoint 182 ms median (worst 1.9 s), 32 MB memory. [Method and full results](benchmarks/README.md).
 
 ## Honest comparison
 
