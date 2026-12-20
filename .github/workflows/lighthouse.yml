@@ -1,0 +1,17 @@
+name: Lighthouse
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Audit the live site
+        run: |
+          for mode in mobile desktop; do
+            flag=""; [ $mode = desktop ] && flag="--preset=desktop"
+            npx --yes lighthouse@13.9.1 https://jyothiprajith1323.github.io/leafbaton/ $flag --quiet \
+              --chrome-flags="--headless=new --no-sandbox" --output=json --output-path=$mode.json
+            jq -r --arg m $mode '"\($m) benchmarkIndex=\(.environment.benchmarkIndex) " + ([.categories[] | "\(.id)=\(.score * 100)"] | join(" "))' $mode.json | tee -a "$GITHUB_STEP_SUMMARY"
+          done
