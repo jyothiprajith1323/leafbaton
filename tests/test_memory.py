@@ -134,11 +134,12 @@ class Concurrency(Sandbox):
             agent, directory, i = job
             body = {"path": str(directory), "agent": agent, "session_id": f"{agent}-{directory.name}",
                     "completed": [f"{agent} {directory.name} {i}"]}
-            return subprocess.run([sys.executable, "-m", "leafbaton", "checkpoint"], input=json.dumps(body),
-                                  env=self.env, capture_output=True, text=True, timeout=90).returncode
+            done = subprocess.run([sys.executable, "-m", "leafbaton", "checkpoint"], input=json.dumps(body),
+                                  env=self.env, capture_output=True, text=True, timeout=90)
+            return "" if done.returncode == 0 else done.stderr[-600:]
 
         with ThreadPoolExecutor(6) as pool:
-            self.assertEqual(set(pool.map(run, jobs)), {0})
+            self.assertEqual([e for e in pool.map(run, jobs) if e], [])
         self.assertEqual(len(self.state("alpha")["completed"]), 10)
         self.assertEqual(len(self.state("beta")["completed"]), 5)
         self.assertEqual(render.verify(self.config), [])

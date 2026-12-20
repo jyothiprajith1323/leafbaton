@@ -3,12 +3,25 @@ import hashlib
 import json
 import os
 import re
+import time
 from pathlib import Path
 
 from .safety import confine, redact
 
 END = "<!-- leafbaton:end (text below this line is yours and is kept) -->"
 NOTE_LIMIT = 200_000
+
+
+def retrying(action, seconds=5.0):
+    """Windows briefly refuses to open or replace a file another process is using. Wait it out."""
+    deadline = time.monotonic() + seconds
+    while True:
+        try:
+            return action()
+        except PermissionError:
+            if os.name != "nt" or time.monotonic() > deadline:
+                raise
+            time.sleep(0.02)
 
 
 def atomic(path, text, mode=None, durable=True):
@@ -24,21 +37,25 @@ def atomic(path, text, mode=None, durable=True):
         if durable:
             handle.flush()
             os.fsync(handle.fileno())
-    os.replace(temporary, path)
+    retrying(lambda: os.replace(temporary, path))
 
 
 def load_json(path, default=None):
+    # A file we cannot read is not a missing file: returning the default would overwrite it.
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        return json.loads(retrying(lambda: Path(path).read_text(encoding="utf-8")))
+    except (FileNotFoundError, ValueError):
         if default is None:
             raise
         return default
 
 
 def read_text(path):
-    with open(path, encoding="utf-8", errors="replace", newline="") as handle:
-        return handle.read()
+    def read():
+        with open(path, encoding="utf-8", errors="replace", newline="") as handle:
+            return handle.read()
+
+    return retrying(read)
 
 
 def revision(text):
