@@ -89,7 +89,9 @@ class Edit:
 
     def add_server(self, key, value):
         data = self.json()
-        table = data.setdefault(key, {})
+        table = data
+        for part in key.split("."):
+            table = table.setdefault(part, {})
         if NAME in table and table[NAME] != value:
             raise Refused(f"{self.path} already has a different \"{NAME}\" server; remove it first")
         if NAME not in table:
@@ -156,13 +158,18 @@ def remove_entries(edit, entries):
         if kind in ("server", "hook", "named"):
             data = edit.json()
             if kind == "server":
-                table = data.get(entry["key"], {})
+                chain = [data]
+                parts = entry["key"].split(".")
+                for part in parts:
+                    chain.append(chain[-1].get(part, {}))
+                table = chain[-1]
                 if table.get(NAME) == value:
                     del table[NAME]
                 elif NAME in table:
                     kept.append(entry)
-                if not table:
-                    data.pop(entry["key"], None)
+                for parent, part, child in zip(reversed(chain[:-1]), reversed(parts), reversed(chain[1:])):
+                    if not child:
+                        parent.pop(part, None)
             elif kind == "hook":
                 table = data.get(entry["key"], {})
                 items = table.get(entry["event"], [])
@@ -248,9 +255,18 @@ def _plain(path, key="mcpServers", instructions=None, **extra):
 
 def _opencode(edit):
     exe, args = server_args()
-    edit(home() / ".config/opencode/opencode.json").add_server(
-        "mcp", {"type": "local", "command": [exe, *args], "enabled": True})
+    config = edit(home() / ".config/opencode/opencode.json")
+    existing = config.json().get("mcp", {})
+    # OpenCode V1 lists servers directly under "mcp"; V2 nests them under "mcp.servers".
+    if any(isinstance(v, dict) and "type" in v for v in existing.values()):
+        config.add_server("mcp", {"type": "local", "command": [exe, *args], "enabled": True})
+    else:
+        config.add_server("mcp.servers", {"type": "local", "command": [exe, *args], "disabled": False})
     edit(home() / ".config/opencode/AGENTS.md").add_block(INSTRUCTIONS)
+
+
+def copilot_home():
+    return Path(os.environ.get("COPILOT_HOME") or home() / ".copilot")
 
 
 # name: (label, detector, adapter, automatic lifecycle integration)
@@ -262,8 +278,9 @@ AGENTS = {
                _plain(lambda: home() / ".gemini/settings.json", instructions=lambda: home() / ".gemini/GEMINI.md"), False),
     "opencode": ("OpenCode", lambda: shutil.which("opencode"), _opencode, False),
     "cursor": ("Cursor", lambda: (home() / ".cursor").is_dir(), _plain(lambda: home() / ".cursor/mcp.json"), False),
-    "vscode": ("VS Code", lambda: app_data("Code").is_dir(),
-               _plain(lambda: app_data("Code") / "User/mcp.json", key="servers", type="stdio"), False),
+    "vscode": ("VS Code / GitHub Copilot", lambda: shutil.which("copilot") or copilot_home().is_dir()
+               or app_data("Code").is_dir(),
+               _plain(lambda: copilot_home() / "mcp-config.json", type="stdio", tools=["*"]), False),
     "claude-desktop": ("Claude Desktop", lambda: app_data("Claude").is_dir(),
                        _plain(lambda: app_data("Claude") / "claude_desktop_config.json"), False),
 }

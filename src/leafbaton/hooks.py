@@ -84,7 +84,10 @@ def reply_format(agent, event, reply):
     if agent == "agy":
         return json.dumps({"injectSteps": [{"systemMessage": {"systemMessage": reply}}]} if reply else {})
     if not reply:
-        return "{}" if agent in ("gemini", "cursor") else None
+        # Codex rejects a silent Stop hook; Gemini and Cursor expect JSON on every event.
+        if agent in ("gemini", "cursor") or (agent == "codex" and EVENTS.get(event, event) == "Stop"):
+            return "{}"
+        return None
     name = "UserPromptSubmit" if EVENTS.get(event, event) == "UserPromptSubmit" else "SessionStart"
     if agent == "cursor":
         return json.dumps({"additional_context": reply})
@@ -104,6 +107,8 @@ def run(agent, event=None, stdin=None, stdout=None):
         if settings.disabled or settings.read_only:
             return 0
         data = json.loads(raw)
+        if "cursor_version" in data:  # Cursor also runs hooks installed for Claude Code
+            agent = "cursor"
         event = event or data.get("hook_event_name") or data.get("hookEventName") or "SessionStart"
         roots = data.get("workspacePaths") or data.get("workspace_roots") or [""]
         cwd = data.get("cwd") or roots[0]

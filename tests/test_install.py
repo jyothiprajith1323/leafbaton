@@ -79,6 +79,17 @@ class Install(Sandbox):
         self.assertEqual(result.stdout.count("skipped"), 2)
         self.assertEqual(self.snapshot(), before)
 
+    def test_opencode_shape_follows_the_existing_file(self):
+        path = self.home / ".config/opencode/opencode.json"
+        path.parent.mkdir(parents=True)
+        for seed, expect_v2 in (({"mcp": {"o": {"type": "local", "command": ["x"]}}}, False), ({}, True)):
+            path.write_text(json.dumps(seed))
+            self.cli("setup", "--yes", "--agent", "opencode")
+            mcp = json.loads(path.read_text())["mcp"]
+            self.assertEqual("servers" in mcp, expect_v2)
+            self.cli("uninstall", "--agent", "opencode")
+            self.assertEqual(json.loads(path.read_text()), seed)
+
     def test_hook_commands_are_isolated_from_the_project(self):
         self.assertEqual(installer.command()[1], "-I")
 

@@ -24,6 +24,13 @@ class Lifecycle(Sandbox):
         for event in ("UserPromptSubmit", "Stop", "SessionEnd", "PreCompact"):
             self.assertEqual(self.hook("claude", event, self.alpha, "c1", prompt="hi"), "", event)
 
+    def test_codex_stop_and_cursor_running_claude_hooks(self):
+        self.hook("codex", "SessionStart", self.alpha, "x")
+        self.assertEqual(json.loads(self.hook("codex", "Stop", self.alpha, "x")), {})
+        out = self.hook("claude", "SessionStart", self.alpha, "cur", cursor_version="1")
+        self.assertIn("additional_context", json.loads(out))
+        self.assertIn("cursor", {r["agent"] for r in sessions.records(self.config)})
+
     def test_context_returns_after_resume_and_compaction(self):
         self.hook("claude", "SessionStart", self.alpha)
         self.save(self.alpha, next_action="phase B")
