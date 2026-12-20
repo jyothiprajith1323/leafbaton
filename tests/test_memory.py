@@ -9,7 +9,7 @@ from unittest import mock
 
 from helpers import FAKE_TOKEN, Sandbox
 
-from leafbaton import context, projects, render, search, storage
+from leafbaton import context, memory, projects, render, search, storage
 
 
 class Registration(Sandbox):
