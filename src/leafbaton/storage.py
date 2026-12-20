@@ -5,7 +5,7 @@ import os
 import re
 from pathlib import Path
 
-from .safety import confine
+from .safety import confine, redact
 
 END = "<!-- leafbaton:end (text below this line is yours and is kept) -->"
 NOTE_LIMIT = 200_000
@@ -123,6 +123,7 @@ def read_note(config, folder, name):
 def write_note(config, folder, name, content, mode="append", base_revision=None):
     """create: new notes only. append: always safe. replace: needs the revision that was read."""
     path = confine(folder, name)
+    content = redact(content)
     if len(content) > NOTE_LIMIT:
         raise ValueError("content is too large")
     with config.lock("vault"):
@@ -149,6 +150,7 @@ def write_note(config, folder, name, content, mode="append", base_revision=None)
 
 def update_section(config, folder, name, heading, content, base_revision):
     path = confine(folder, name)
+    content = redact(content)
     with config.lock("vault"):
         if not path.is_file():
             raise ValueError(f"no note named {name}")

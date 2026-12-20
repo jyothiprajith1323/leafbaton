@@ -11,7 +11,7 @@ Supported: the latest release only.
 - stdio only; no listening sockets, network requests, telemetry or accounts
 - no shell or general filesystem tool; note paths are confined to one project's Markdown files
 - stored text is returned to agents labelled as data, not instructions
-- known secret formats are redacted before storage
+- known secret formats are redacted from what agents write through the MCP tools and checkpoints (pattern-based, not a guarantee; files you or an agent edit directly are not filtered)
 - hooks fail open: they never block an agent
 - installer changes are previewable, backed up and reversible
 

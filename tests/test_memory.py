@@ -104,6 +104,14 @@ class Checkpoints(Sandbox):
         self.assertIn("ship", text)
         self.assertIn("based_on=1", text)
 
+    def test_handoff_notes_you_write_reach_the_next_agent(self):
+        self.save(self.alpha, completed=["x"])
+        project = projects.get(self.config, "alpha")
+        self.assertNotIn("Handoff notes", context.build(self.config, project))
+        with (project.folder / "Agent Handoff.md").open("a", encoding="utf-8") as handle:
+            handle.write("Ask before touching the parser.\n")
+        self.assertIn("Ask before touching the parser.", context.build(self.config, project))
+
     def test_hand_edits_survive(self):
         self.save(self.alpha, completed=["one"])
         state = self.vault / "Projects/alpha/State.md"

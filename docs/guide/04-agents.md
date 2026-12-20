@@ -25,7 +25,7 @@
 
 ## Other agents
 
-Use `--agent gemini`, `opencode`, `cursor`, `vscode` or `claude-desktop`. For any other MCP client, add a stdio server:
+Use `--agent gemini`, `opencode`, `cursor`, `vscode` or `claude-desktop`. Gemini CLI and OpenCode also get an instruction file; the others only receive the server's built-in MCP instructions. For any other MCP client, add a stdio server:
 
 ```json
 { "mcpServers": { "leafbaton": { "command": "leafbaton", "args": ["mcp"] } } }

@@ -96,7 +96,7 @@ class Install(Sandbox):
     def test_opencode_shape_follows_the_existing_file(self):
         path = self.home / ".config/opencode/opencode.json"
         path.parent.mkdir(parents=True)
-        for seed, expect_v2 in (({"mcp": {"o": {"type": "local", "command": ["x"]}}}, False), ({}, True)):
+        for seed, expect_v2 in (({}, False), ({"mcp": {"servers": {"o": {"type": "local"}}}}, True)):
             path.write_text(json.dumps(seed))
             self.cli("setup", "--yes", "--agent", "opencode")
             mcp = json.loads(path.read_text())["mcp"]

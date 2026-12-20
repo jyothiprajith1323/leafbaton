@@ -101,7 +101,12 @@ class Server:
         return getattr(self, "tool_" + name)(args)
 
     def tool_get_context(self, args):
-        project = self.project(args, create=bool(args.get("path")) and not self.only)
+        path = args.get("path")
+        if path and not self.only and not projects.locate(self.config, path, False) \
+                and projects.resolve(self.config, path):
+            return {"project": None, "revision": 0,
+                    "context": "No shared memory for this project yet. `save_checkpoint` with this path starts it."}
+        project = self.project(args)
         agent = sessions.canonical(args.get("agent") or "manual")
         sid = sessions.resolve(self.config, agent, clean(args.get("session_id") or "", 64), project)
         current = memory.state(self.config, project.id)

@@ -123,14 +123,17 @@ def locate(config, cwd, create=True, name=None):
     for file, text in (
             ("Overview.md", f"# {candidate}\n\n- Remote: {clean(origin) or 'none'}\n"
                             f"- Registered: {entry['registered'][:10]}\n\n[[State]] · [[Agent Handoff]]\n"),
-            ("Agent Handoff.md", f"# {candidate}: handoff notes\n\nFree-form notes for the next agent. "
-                                 f"The current checkpoint is in [[State]].\n")):
+            ("Agent Handoff.md", handoff_template(candidate))):
         if not (project.folder / file).exists():
             atomic(project.folder / file, text, 0o644)
     from .render import render_project
 
     render_project(config, project)
     return project
+
+
+def handoff_template(name):
+    return f"# {name}: handoff notes\n\nFree-form notes for the next agent. The current checkpoint is in [[State]].\n"
 
 
 def git(top, *args, timeout=5):
@@ -145,7 +148,6 @@ def git(top, *args, timeout=5):
 def git_facts(top):
     if not (Path(top) / ".git").exists():
         return {}
-    changed = git(top, "status", "--porcelain", "--untracked-files=no")
+    # Deliberately no `git status`: a repository's own config can make it run filter programs.
     return {"commit": git(top, "rev-parse", "--short", "HEAD") or "no commits",
-            "dirty": None if changed is None else len(changed.splitlines()),
             "branch": git(top, "branch", "--show-current") or "detached"}

@@ -268,8 +268,8 @@ def _opencode(edit):
     exe, args = server_args()
     config = edit(home() / ".config/opencode/opencode.json")
     existing = config.json().get("mcp", {})
-    # OpenCode V1 lists servers directly under "mcp"; V2 nests them under "mcp.servers".
-    if any(isinstance(v, dict) and "type" in v for v in existing.values()):
+    # V1 lists servers directly under "mcp" and V2 still accepts that, so nest only if the file already does.
+    if "servers" not in existing:
         config.add_server("mcp", {"type": "local", "command": [exe, *args], "enabled": True})
     else:
         config.add_server("mcp.servers", {"type": "local", "command": [exe, *args], "disabled": False})

@@ -9,7 +9,8 @@ from pathlib import Path, PurePosixPath
 
 from .storage import atomic
 
-SKIP_DIRS = {".git", ".trash", "locks", "__pycache__"}
+# setup-backups hold whole agent config files, which may contain other servers' secrets.
+SKIP_DIRS = {".git", ".trash", "locks", "__pycache__", "setup-backups"}
 SKIP_FILES = {"search.db", "search.db-journal"}
 
 

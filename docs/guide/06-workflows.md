@@ -19,7 +19,7 @@ sequenceDiagram
 
 Not every client has every event. Antigravity has no session-end event and Codex and Claude give it little time, so saving happens at checkpoints and at Stop.
 
-Session status shown by `leafbaton sessions` comes from events and, on Linux, live processes: *Running, Actively executing, Blocked, Waiting for user, Idle but connected, Interrupted, Completed, Disconnected, Stale, Unknown, Record*. An idle open terminal is not reported as stale. If an agent did work that no checkpoint covers, the session note says **Checkpoint incomplete**.
+Session status shown by `leafbaton sessions` comes from events and, on Linux, live processes: *Actively executing, Blocked, Waiting for user, Idle but connected, Interrupted, Completed, Disconnected, Stale, Unknown, Record*. An idle open terminal is not reported as stale. If an agent did work that no checkpoint covers, the session note says **Checkpoint incomplete**.
 
 ## Handoffs
 

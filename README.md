@@ -38,7 +38,7 @@ leafbaton doctor
 | Claude Code | MCP, hooks | real client against a scripted model: 11/11 checks |
 | Codex CLI | MCP, hooks | MCP: real client, scripted model, 6/6. Hooks not verified (need your `/hooks` approval) |
 | Antigravity CLI | MCP, hooks | written from official docs, not verified with a real client |
-| Gemini CLI, OpenCode, Cursor, VS Code, Claude Desktop | MCP, instructions | config only, never run |
+| Gemini CLI, OpenCode, Cursor, VS Code, Claude Desktop | MCP (instruction file for Gemini CLI and OpenCode) | config only, never run |
 | Official MCP Python SDK client | MCP | passes |
 
 "Scripted model" means the real program ran against a local stand-in for the model API. It proves the plumbing, not that a model will choose to use it.

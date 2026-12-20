@@ -17,7 +17,7 @@ TEST_RE = re.compile(r"\b(cargo (?:test|nextest|clippy)|pytest|python3? (?:-\w+ 
 ALIASES = {"claude-code": "claude", "claude-cli": "claude", "antigravity": "agy", "antigravity-cli": "agy",
            "codex-cli": "codex", "openai-codex": "codex", "gemini-cli": "gemini"}
 MID_TURN = ("UserPromptSubmit", "PreInvocation", "PostToolUse", "PreCompact", "BeforeAgent")
-ORDER = ["Running", "Actively executing", "Blocked", "Waiting for user", "Idle but connected",
+ORDER = ["Actively executing", "Blocked", "Waiting for user", "Idle but connected",
          "Interrupted", "Completed", "Disconnected", "Stale", "Unknown", "Record"]
 
 

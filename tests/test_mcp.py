@@ -3,7 +3,7 @@ import subprocess
 import sys
 import unittest
 
-from helpers import Sandbox
+from helpers import FAKE_TOKEN, Sandbox
 
 
 class Stdio(Sandbox):
@@ -65,6 +65,23 @@ class Stdio(Sandbox):
         self.assertFalse(updated["isError"])
         self.assertTrue(stale["isError"])
         self.assertIn("changed", stale["content"][0]["text"])
+
+    def test_reading_never_registers_a_project(self):
+        alpha = str(self.repo("alpha"))
+        result, = self.calls(("get_context", {"path": alpha}))
+        self.assertIn("No shared memory", result["structuredContent"]["context"])
+        self.assertFalse((self.vault / "Projects").exists() and any((self.vault / "Projects").iterdir()))
+
+    def test_notes_are_redacted_too(self):
+        self.save(self.repo("alpha"), completed=["x"])
+        self.calls(("write_note", {"project": "alpha", "note": "n.md", "content": f"## A\nkey {FAKE_TOKEN}\n"}))
+        read, = self.calls(("read_note", {"project": "alpha", "note": "n.md"}))
+        mark = read["structuredContent"]["sections"]["## A"]
+        self.calls(("update_section", {"project": "alpha", "note": "n.md", "heading": "## A",
+                                       "content": f"again {FAKE_TOKEN}", "base_revision": mark}))
+        text = self.note("Projects/alpha/n.md")
+        self.assertIn("again [redacted]", text)
+        self.assertNotIn(FAKE_TOKEN, text)
 
     def test_reading_never_creates_a_session(self):
         alpha = str(self.repo("alpha"))

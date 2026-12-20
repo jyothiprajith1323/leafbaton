@@ -7,7 +7,7 @@
 3. A stale writer may add but never replace.
 4. Every client wants hook output in a different shape.
 5. Measuring before choosing: the official SDK versus the standard library.
-6. A quadratic indexing bug the 10,000-note benchmark caught (68 s to 4.6 s).
+6. A quadratic indexing bug the 10,000-note benchmark caught (first search 67.8 s before the fix, 4.6 s after).
 7. What is still unverified.
 
 Tags: ai, mcp, opensource, python

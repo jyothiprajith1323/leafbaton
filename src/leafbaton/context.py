@@ -12,8 +12,7 @@ def build(config, project, sid=None, limit=5000):
            (f"session_id={sid} · " if sid else "") + f"project={project.name} · state revision={current['rev']}"]
     facts = projects.git_facts(project.top)
     if facts:
-        out.append(f"Repository now: branch {facts['branch']}, commit {facts['commit']}, "
-                   f"{facts['dirty']} modified tracked file(s).")
+        out.append(f"Repository now: branch {facts['branch']}, commit {facts['commit']}.")
     others = [f"{r['agent']} ({sessions.status(config, r)[0]})" for r in sessions.records(config, project.id)
               if r["sid"] != sid and sessions.connected(config, r)]
     if others:
@@ -29,10 +28,11 @@ def build(config, project, sid=None, limit=5000):
             if value:
                 out.append(f"{label}: {value}" if not count else
                            f"{label}:\n" + "\n".join(f"- {v}" for v in value[-count:]))
-    else:
-        handoff = project.folder / "Agent Handoff.md"
-        if handoff.is_file():
-            out.append("--- Handoff notes ---\n" + redact(read_text(handoff)[:1800]))
+    handoff = project.folder / "Agent Handoff.md"
+    if handoff.is_file():
+        text = read_text(handoff)
+        if text != projects.handoff_template(project.name):  # someone wrote notes for the next agent
+            out.append("--- Handoff notes ---\n" + redact(text[:1200]))
     ident = "session_id, " if sid else ""
     tail = (f"Before stopping after meaningful work, call the Leafbaton tool `save_checkpoint` with "
             f"project, agent, {ident}based_on={current['rev']}, what was completed and the next action.")

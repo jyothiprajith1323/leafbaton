@@ -20,7 +20,7 @@
   decisions    Store tasks as JSON with a schema version
   problems     No locking: two writers can lose a task
   next_action  Phase 2: priorities and due dates</pre>
-    <pre id="p2" role="tabpanel" aria-labelledby="t2" hidden>session starts and receives, without being told:
+    <pre id="p2" role="tabpanel" aria-labelledby="t2" hidden>session starts and receives (Codex hooks need your approval; not yet verified):
   next_action  Phase 2: priorities and due dates
   blockers     No locking: two writers can lose a task
 
@@ -59,7 +59,7 @@ leafbaton setup</pre></section>
 <tr><td>Claude Code</td><td>MCP + hooks</td><td>Real client, scripted model: 11/11</td></tr>
 <tr><td>Codex CLI</td><td>MCP + hooks</td><td>MCP: real client, scripted model, 6/6. Hooks not verified</td></tr>
 <tr><td>Antigravity CLI</td><td>MCP + hooks</td><td>From official docs; not verified</td></tr>
-<tr><td>Gemini CLI, OpenCode, Cursor, VS Code, Claude Desktop</td><td>MCP + instructions</td><td>Config only; never run</td></tr></table>
+<tr><td>Gemini CLI, OpenCode, Cursor, VS Code, Claude Desktop</td><td>MCP (instruction file for Gemini CLI, OpenCode)</td><td>Config only; never run</td></tr></table>
 <p class="dim">A scripted model is a local stand-in for the model API: it tests the plumbing, not model behaviour.</p></section>
 
 <section><h2 id="performance">Measured</h2>

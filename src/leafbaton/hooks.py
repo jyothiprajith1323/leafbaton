@@ -53,6 +53,7 @@ def handle(config, agent, event, data, cwd, sid):
             record.update(client_pid=client[0], client_start=client[1])
         work = None
         if event == "SessionStart":
+            record["source"] = str(data.get("source") or "")[:20]
             record.update(projects.git_facts(project.top))
             reply = context.build(config, project, sid)
             record.update(seen_rev=memory.state(config, project.id)["rev"], context_given=stamp)

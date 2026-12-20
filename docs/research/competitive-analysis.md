@@ -132,7 +132,7 @@ This analysis was written before Leafbaton was built; "the proposed tool" below 
 
 ## 10. Gaps and differentiation
 
-Each item is a design goal to prove with a test, not a claim of uniqueness.
+These were design goals written before implementation, not claims of uniqueness. Not all are built: handoffs are not addressed or acknowledged, and there is no import from other layouts. The README states what exists.
 
 1. **Safe by default.** Require a base revision for every change to an existing note. Basic Memory and remember show the mechanism exists; Basic Memory leaves it off by default.
 2. **Real multi-process safety on plain files.** Hold a cross-process lock around compare-and-write, then atomically rename. Recover stale locks; say plainly that network and sync folders are not covered. Test with concurrent server processes. Editors and Obsidian do not take the lock, so detect external edits by content hash.

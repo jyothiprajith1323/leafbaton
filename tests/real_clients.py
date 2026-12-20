@@ -150,7 +150,7 @@ def claude(fx, url):
     LOG.clear()
     turn("/compact", "--resume", session)
     record = next((s for s in fx.sessions() if s["sid"] == session), {})
-    check("compaction fired the hooks", record.get("event") in ("SessionStart", "SessionEnd", "PreCompact"), record)
+    check("compaction restarted the session through the hooks", record.get("source") == "compact", record)
     LOG.clear()
     turn("after compaction", "--resume", session)
     check("context reaches the model after compaction", "Next action: Start phase B" in json.dumps(LOG))
