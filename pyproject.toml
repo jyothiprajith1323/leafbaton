@@ -1,0 +1,48 @@
+[build-system]
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
+
+[project]
+name = "leafbaton"
+dynamic = ["version"]
+description = "Shared project memory for AI coding agents: a local-first MCP server over plain Markdown."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "jyothiprajith1323" }]
+keywords = ["mcp", "mcp-server", "model-context-protocol", "coding-agents", "obsidian", "agent-memory", "handoff"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development",
+]
+dependencies = []
+
+[project.scripts]
+leafbaton = "leafbaton.cli:main"
+
+[project.urls]
+Homepage = "https://jyothiprajith1323.github.io/leafbaton/"
+Repository = "https://github.com/jyothiprajith1323/leafbaton"
+Issues = "https://github.com/jyothiprajith1323/leafbaton/issues"
+
+[tool.hatch.version]
+path = "src/leafbaton/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/leafbaton"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "docs", "skills", "examples", "benchmarks", "README.md", "LICENSE", "CHANGELOG.md", "SECURITY.md", "PRIVACY.md"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP"]
+ignore = ["E731", "B023"]
