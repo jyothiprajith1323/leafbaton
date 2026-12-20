@@ -1,0 +1,10 @@
+{
+  "path": "/home/you/projects/redorbit",
+  "agent": "claude",
+  "objective": "A small task manager CLI",
+  "completed": ["add, list and done commands"],
+  "verification": ["11 unit tests pass"],
+  "decisions": ["Store tasks as JSON with a schema version"],
+  "problems": ["No locking between writers"],
+  "next_action": "Add priorities and due dates"
+}

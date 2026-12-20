@@ -1,6 +1,6 @@
 """The bounded block an agent receives when it starts work."""
 from . import projects, sessions
-from .memory import LISTS, state
+from .memory import state
 from .safety import redact
 from .storage import read_text
 

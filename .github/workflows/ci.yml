@@ -1,0 +1,46 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        # macOS and Windows minutes are costly on private repositories, so they run once public.
+        os: ${{ fromJSON(github.event.repository.private && '["ubuntu-latest"]' || '["ubuntu-latest","macos-latest","windows-latest"]') }}
+        python: ["3.10", "3.14"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with: { python-version: "${{ matrix.python }}" }
+      - name: Tests
+        working-directory: tests
+        run: python -m unittest discover -p "test_*.py"
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Lint
+        run: uvx ruff check src tests benchmarks scripts website
+      - name: Official MCP SDK client
+        run: cd tests && uv run --python 3.13 --with mcp python -m unittest test_sdk_compat
+      - name: Documentation links
+        run: python3 scripts/check_links.py
+      - name: No runtime dependencies (keeps the licence audit trivial)
+        run: python3 -c "import tomllib; assert tomllib.load(open('pyproject.toml','rb'))['project']['dependencies'] == []"
+      - name: Build and install the package
+        run: |
+          uv build
+          uv tool install dist/*.whl
+          leafbaton --version
+          leafbaton init --yes --vault "$RUNNER_TEMP/v" --root "$RUNNER_TEMP/p"
+          leafbaton demo && leafbaton verify && leafbaton doctor
+      - name: Secret scan
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest git /repo --redact --no-banner

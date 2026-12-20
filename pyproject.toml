@@ -40,7 +40,7 @@ packages = ["src/leafbaton"]
 include = ["src", "tests", "docs", "skills", "examples", "benchmarks", "README.md", "LICENSE", "CHANGELOG.md", "SECURITY.md", "PRIVACY.md"]
 
 [tool.ruff]
-line-length = 120
+line-length = 130
 target-version = "py310"
 
 [tool.ruff.lint]

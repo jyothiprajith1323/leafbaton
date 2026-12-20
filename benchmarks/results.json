@@ -1,0 +1,132 @@
+{
+  "python": "3.14.4",
+  "system": "Linux",
+  "machine": "x86_64",
+  "cpus": 2,
+  "memory_mb": 6936,
+  "results": [
+    {
+      "notes": 100,
+      "server_start_to_initialized": {
+        "median_ms": 95.8,
+        "max_ms": 115.3,
+        "runs": 5
+      },
+      "first_search_builds_index_ms": 1051,
+      "search": {
+        "median_ms": 3.9,
+        "max_ms": 4.7,
+        "runs": 7
+      },
+      "get_context": {
+        "median_ms": 1.4,
+        "max_ms": 2.3,
+        "runs": 7
+      },
+      "save_checkpoint": {
+        "median_ms": 221.7,
+        "max_ms": 395.7,
+        "runs": 7
+      },
+      "server_rss_mb": 24.1,
+      "idle_cpu_seconds_over_10s": 0.0,
+      "render_dashboard": {
+        "median_ms": 1.3,
+        "max_ms": 3.4,
+        "runs": 5
+      },
+      "verify_whole_vault": {
+        "median_ms": 40.6,
+        "max_ms": 40.6,
+        "runs": 1
+      },
+      "concurrent_appends": {
+        "writers": 3,
+        "written": 45,
+        "preserved": 45
+      }
+    },
+    {
+      "notes": 1000,
+      "server_start_to_initialized": {
+        "median_ms": 109.3,
+        "max_ms": 113.7,
+        "runs": 5
+      },
+      "first_search_builds_index_ms": 1347,
+      "search": {
+        "median_ms": 16.8,
+        "max_ms": 18.0,
+        "runs": 7
+      },
+      "get_context": {
+        "median_ms": 1.6,
+        "max_ms": 2.7,
+        "runs": 7
+      },
+      "save_checkpoint": {
+        "median_ms": 155.3,
+        "max_ms": 195.1,
+        "runs": 7
+      },
+      "server_rss_mb": 26.7,
+      "idle_cpu_seconds_over_10s": 0.0,
+      "render_dashboard": {
+        "median_ms": 1.1,
+        "max_ms": 1.4,
+        "runs": 5
+      },
+      "verify_whole_vault": {
+        "median_ms": 321.7,
+        "max_ms": 321.7,
+        "runs": 1
+      },
+      "concurrent_appends": {
+        "writers": 3,
+        "written": 45,
+        "preserved": 45
+      }
+    },
+    {
+      "notes": 10000,
+      "server_start_to_initialized": {
+        "median_ms": 99.6,
+        "max_ms": 113.2,
+        "runs": 5
+      },
+      "first_search_builds_index_ms": 4617,
+      "search": {
+        "median_ms": 145.6,
+        "max_ms": 146.9,
+        "runs": 7
+      },
+      "get_context": {
+        "median_ms": 1.5,
+        "max_ms": 1.8,
+        "runs": 7
+      },
+      "save_checkpoint": {
+        "median_ms": 179.5,
+        "max_ms": 545.1,
+        "runs": 7
+      },
+      "server_rss_mb": 30.8,
+      "idle_cpu_seconds_over_10s": 0.0,
+      "render_dashboard": {
+        "median_ms": 1.8,
+        "max_ms": 1.9,
+        "runs": 5
+      },
+      "verify_whole_vault": {
+        "median_ms": 3458.1,
+        "max_ms": 3458.1,
+        "runs": 1
+      },
+      "concurrent_appends": {
+        "writers": 3,
+        "written": 45,
+        "preserved": 45
+      }
+    }
+  ]
+}

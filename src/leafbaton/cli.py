@@ -114,6 +114,9 @@ def setup(args):
     from . import installer
 
     interactive = not args.yes and sys.stdin.isatty()
+    if "archive-v0" in Path(installer.__file__).parts and not args.dry_run:
+        raise SystemExit("error: this copy runs from uv's temporary cache (uvx), which agents cannot rely on.\n"
+                         "Install it first: uv tool install git+https://github.com/jyothiprajith1323/leafbaton")
     if args.dry_run:
         chosen = args.agent or installer.detected()
         for name in chosen:
@@ -181,7 +184,7 @@ def uninstall(args, settings):
 
 
 def report(settings, command):
-    from . import installer, memory, projects, sessions
+    from . import memory, projects, sessions
 
     if command == "status":
         real = [p for p in projects.every(settings)]

@@ -1,13 +1,12 @@
 """Markdown views: session notes, project state, dashboard. Plus the search index and vault checks."""
 import json
 import re
-import time
 from datetime import datetime
 
 from . import projects, sessions
 from .memory import LISTS, now, state
-from .safety import SECRETS, inert, redact
-from .storage import END, atomic, load_json, read_text, revision, write_generated
+from .safety import SECRETS, inert
+from .storage import END, load_json, read_text, write_generated
 
 
 def bullets(items, empty="- none recorded"):

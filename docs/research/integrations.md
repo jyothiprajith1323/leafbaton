@@ -16,7 +16,7 @@ Checked on 2026-12-20 against official documentation (plus, where stated, offici
 | Gemini CLI | Yes | Yes (SessionStart, BeforeAgent, AfterTool) | Yes (AfterTool, AfterAgent) | GEMINI.md |
 | OpenCode | Yes | Yes, through a JS/TS plugin only | Yes, through a plugin only | AGENTS.md |
 | Cursor | Yes | Yes (sessionStart, postToolUse) | Yes (postToolUse, stop, sessionEnd) | AGENTS.md / .cursor/rules |
-| VS Code (Copilot harness) | Yes | Yes (session start, after tools; per prompt only by rewriting the prompt) | Yes (postToolUse, agentStop, sessionEnd) | AGENTS.md / copilot-instructions.md |
+| VS Code (Copilot harness) | Yes | Yes (session start, after tools; per prompt only by rewriting the prompt, UNVERIFIED for command hooks) | Yes (postToolUse, agentStop, sessionEnd) | AGENTS.md / copilot-instructions.md |
 | Claude Desktop (Chat) | Yes (config file or `.mcpb`) | No documented hook mechanism | No | MCP server `instructions`/tool descriptions, skills (UNVERIFIED how reliably applied) |
 
 ### Cross-client hazards
@@ -118,7 +118,7 @@ env = { KEY = "value" }
 - Disable: `[features] hooks = false`.
 
 ### Skills [CX-S]
-- `.agents/skills` from the working directory up to the repo root; `$HOME/.agents/skills`; `/etc/codex/skills`. Plugins are the distribution unit.
+- `.agents/skills` from the working directory up to the repo root; `$HOME/.agents/skills`; `/etc/codex/skills`. Plugins are the distribution unit. OpenAI plugin packaging accepts the portable Agent Plugins layout (`plugin.json` and `mcp.json` with agent-plugins.org 1.0.0 `$schema`) as well as the Codex-specific `.codex-plugin/plugin.json` and `.mcp.json` [CX-PB]; Antigravity also loads Agent Plugins packages [AG-BP], so one package may cover both (untested). Codex support for the 1.1.0 portable hooks format is UNVERIFIED.
 
 ---
 
@@ -215,6 +215,7 @@ The current docs describe **V2**, which changed config keys and the plugin API. 
 // V1
 { "mcp": { "name": { "type": "local", "command": ["cmd", "arg"], "enabled": true } } }
 ```
+- Installer choice: V2 still accepts supported V1 syntax (without warnings), including mixed V1/V2 members within `mcp`, so the **V1 entry shape is the one that loads on both V1 and V2** [OC-MIG]. Where both forms set the same value, V2 wins.
 - `environment` adds variables to the inherited process environment; `{env:NAME}` substitutes [OC-M].
 - CLI: `opencode mcp add <name> [--global] [--env K=V] -- <command> ...` (writes project config unless `--global`), `opencode mcp list`. A removal command: UNVERIFIED.
 
@@ -454,6 +455,7 @@ Portable skill format [AGSKILLS]: `SKILL.md` with `name` (1-64 characters, lower
 - CX-A: <https://learn.chatgpt.com/docs/agent-configuration/agents-md>
 - CX-S: <https://learn.chatgpt.com/docs/build-skills>
 - CX-SRC: <https://github.com/openai/codex/blob/main/codex-rs/hooks/src/engine/output_parser.rs>
+- CX-PB: <https://developers.openai.com/plugins/build/plugins>
 - CX-SUB: <https://developers.openai.com/plugins/deploy/submission>
 - CX-DESK: <https://developers.openai.com/plugins/deploy/desktop-only>
 - AG-M: <https://antigravity.google/docs/mcp/>
@@ -536,6 +538,7 @@ Note on method: for Gemini CLI, VS Code, the MCP Registry and the skill specific
 [CX-A]: https://learn.chatgpt.com/docs/agent-configuration/agents-md
 [CX-S]: https://learn.chatgpt.com/docs/build-skills
 [CX-SRC]: https://github.com/openai/codex/blob/main/codex-rs/hooks/src/engine/output_parser.rs
+[CX-PB]: https://developers.openai.com/plugins/build/plugins
 [CX-SUB]: https://developers.openai.com/plugins/deploy/submission
 [CX-DESK]: https://developers.openai.com/plugins/deploy/desktop-only
 [AG-M]: https://antigravity.google/docs/mcp/

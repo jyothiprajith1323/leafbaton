@@ -1,0 +1,46 @@
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Test
+        run: cd tests && python3 -m unittest discover -p "test_*.py"
+      - name: Build
+        run: |
+          test "v$(sed -n 's/^__version__ = "\(.*\)"/\1/p' src/leafbaton/__init__.py)" = "$GITHUB_REF_NAME"
+          export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
+          uv build
+          (cd skills && zip -rX ../dist/leafbaton-skill.zip leafbaton)
+          (cd dist && sha256sum * > SHA256SUMS)
+      - uses: actions/upload-artifact@v7
+        with: { name: dist, path: dist/ }
+  github:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: dist, path: dist }
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --prerelease --generate-notes
+        env: { GH_TOKEN: "${{ github.token }}" }
+  pypi:
+    # Off until a trusted publisher is registered on PyPI and the repository variable is set.
+    if: vars.PYPI_PUBLISH == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with: { name: dist, path: dist }
+      - run: rm dist/SHA256SUMS dist/*.zip
+      - uses: pypa/gh-action-pypi-publish@v1.14.3

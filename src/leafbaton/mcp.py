@@ -2,7 +2,7 @@
 import json
 import sys
 
-from . import __version__, context, memory, projects, render, search, sessions, storage
+from . import __version__, context, memory, projects, search, sessions, storage
 from .safety import clean
 
 INSTRUCTIONS = ("Shared project memory across coding agents. Before substantial work call get_context with your "
