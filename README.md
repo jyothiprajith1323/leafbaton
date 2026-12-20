@@ -11,6 +11,10 @@ Leafbaton is a local-first MCP server that gives AI coding agents persistent, sh
 
 [Website](https://jyothiprajith1323.github.io/leafbaton/) · [Manual](https://github.com/jyothiprajith1323/leafbaton/blob/main/docs/guide/01-introduction.md) · [Security](https://github.com/jyothiprajith1323/leafbaton/blob/main/SECURITY.md) · [Changelog](https://github.com/jyothiprajith1323/leafbaton/blob/main/CHANGELOG.md)
 
+[![Claude Code saves a checkpoint; Codex receives it before its first tool call](https://raw.githubusercontent.com/jyothiprajith1323/leafbaton/main/docs/media/demo-preview.gif)](https://jyothiprajith1323.github.io/leafbaton/#video)
+
+<sub>Real Claude Code and Codex CLI, scripted model replies, synthetic project.</sub>
+
 ## The problem
 
 You plan with one coding agent and continue with another, or just start a new session, and explain the project again: what is done, why, what is broken, what is next.
@@ -55,13 +59,13 @@ Then work in a project with one agent, ask it to "save a Leafbaton checkpoint", 
 
 | Client | Integration | Verification |
 | --- | --- | --- |
-| Claude Code | MCP, hooks | real client against a scripted model: 11/11 checks |
-| Codex CLI | MCP, hooks | MCP: real client, scripted model, 6/6. Hooks not verified (need your `/hooks` approval) |
+| Claude Code | MCP, hooks | real program, scripted model: basic 11/11, handoff with Codex 8/8, killed mid-turn 5/5 |
+| Codex CLI | MCP, hooks | real program, scripted model: MCP 6/6, hooks and handoff 8/8 (the test recorded hook approval in a throwaway `CODEX_HOME`) |
 | Antigravity CLI | MCP, hooks | written from official docs, not verified with a real client |
 | Gemini CLI, OpenCode, Cursor, VS Code, Claude Desktop | MCP (instruction file for Gemini CLI and OpenCode) | config only, never run |
 | Official MCP Python SDK client | MCP | passes |
 
-"Scripted model" means the real program ran against a local stand-in for the model API. It proves the plumbing, not that a model will choose to use it.
+"Scripted model" means the real program ran against a local stand-in for the model API. It proves the plumbing, not that a model will choose to use it. No real-model results have been recorded for this release; `python3 scripts/live_verify.py` lets you run that check with your own login.
 
 Platforms: developed on Linux (WSL2). The test suite passes in CI on Linux, macOS and Windows with Python 3.10 and 3.14. Real agents have only been run on Linux.
 

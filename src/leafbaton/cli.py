@@ -200,13 +200,13 @@ def report(settings, command):
             current = memory.state(settings, project.id)
             print(f"{project.name:32} rev {current['rev']:<4} {current.get('updated', '')[:16] or '-':16} {project.top}")
         return 0
-    records = sessions.records(settings)
+    records, seen = sessions.records(settings), {}
     if command == "status":
-        records = [r for r in records if sessions.connected(settings, r)]
+        records = [r for r in records if sessions.connected(settings, r, seen)]
     else:
         print(f"{'AGENT':9} {'SESSION':13} {'STATUS':18} {'LAST ACTIVITY':16} PROJECT")
     for record in records[:40]:
-        label, why = sessions.status(settings, record)
+        label, why = sessions.status(settings, record, seen)
         print(f"{record['agent']:9} {sessions.short(record['sid']):13} {label:18} {record['last_at'][:16]} "
               f"{record['project']}" + (f"  ({why})" if command == "status" else ""))
     return 0

@@ -8,4 +8,4 @@ Each agent keeps its own history, so switching meant re-explaining everything. L
 - locks and revision checks so two agents do not overwrite each other
 - installer shows a diff before touching any config, and can undo itself
 
-Early alpha: Claude Code tested with the real client and a scripted model; other integrations are partly or not yet verified. Feedback welcome: https://github.com/jyothiprajith1323/leafbaton
+Early alpha: Claude Code and Codex CLI tested with the real programs and a scripted model; other integrations are partly or not yet verified. Feedback welcome: https://github.com/jyothiprajith1323/leafbaton

@@ -1,21 +1,54 @@
-# PyPI and MCP Registry: ready to submit, not submitted
+# PyPI and MCP Registry: publication procedure
 
-Both need the maintainer's own account and agreement to terms. `server.json` matches the published JSON schema; `mcp-publisher validate` has not been run.
+Nothing here has been published. `server.json` passes `mcp-publisher validate` (v1.8.41).
 
-## PyPI (first)
-1. Sign in at pypi.org. In the account sidebar choose **Publishing** and add a pending publisher: project `leafbaton`, owner `jyothiprajith1323`, repository `leafbaton`, workflow `release.yml`, environment `pypi`. This does not reserve the name.
-2. `gh variable set PYPI_PUBLISH --body true -R jyothiprajith1323/leafbaton`
-3. Set the version to `0.1.0a2`, update the changelog, commit, tag `v0.1.0a2` and push the tag.
-4. Check that `pip install leafbaton==0.1.0a2` works, then update the install instructions.
+## One-time setup (maintainer)
 
-## Official MCP Registry (after PyPI)
-The README already carries the required `mcp-name` line.
+1. pypi.org, account sidebar, **Publishing**, add a pending GitHub publisher:
+
+   | Field | Value |
+   | --- | --- |
+   | PyPI project name | `leafbaton` |
+   | Owner | `jyothiprajith1323` |
+   | Repository | `leafbaton` |
+   | Workflow name | `release.yml` |
+   | Environment name | `pypi` |
+
+   A pending publisher does not reserve the name.
+2. The `pypi` GitHub environment already exists: it accepts only `v*` tags and waits for your approval.
+3. Turn publication on:
+
+   ```bash
+   gh variable set PYPI_PUBLISH --body true -R jyothiprajith1323/leafbaton
+   gh variable set MCP_REGISTRY_PUBLISH --body true -R jyothiprajith1323/leafbaton
+   ```
+
+## Release
+
+1. Merge the release pull request and wait for CI on `main`.
+2. Set the date in `CHANGELOG.md`; `python3 scripts/check_versions.py v0.1.0a2` must pass.
+3. `git tag v0.1.0a2 && git push origin v0.1.0a2`
+4. In the Actions run, approve the `pypi` deployment.
+5. The workflow builds, creates the GitHub pre-release, publishes to PyPI, then publishes `server.json` to the registry using GitHub's identity for this repository.
+
+A PyPI version can never be uploaded twice. If something is wrong, yank it and release `0.1.0a3`.
+
+## Verify
 
 ```bash
-mcp-publisher validate
-mcp-publisher login github
-mcp-publisher publish
+uvx leafbaton@0.1.0a2 --version
+pipx install leafbaton==0.1.0a2
+curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.jyothiprajith1323/leafbaton"
 ```
 
-## Not done
-No Docker image is published, and no directory or skill marketplace submission has been made.
+The last command must list the server with version `0.1.0a2` and package `leafbaton`. Then change the install instructions in the README, the manual and the website to use the PyPI name.
+
+## If the registry job fails
+
+Run it by hand from a checkout of the tag, after PyPI shows the version:
+
+```bash
+mcp-publisher validate server.json
+mcp-publisher login github      # opens a device code; accept the registry's terms yourself
+mcp-publisher publish server.json
+```

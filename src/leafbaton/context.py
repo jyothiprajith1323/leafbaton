@@ -13,8 +13,9 @@ def build(config, project, sid=None, limit=5000):
     facts = projects.git_facts(project.top)
     if facts:
         out.append(f"Repository now: branch {facts['branch']}, commit {facts['commit']}.")
-    others = [f"{r['agent']} ({sessions.status(config, r)[0]})" for r in sessions.records(config, project.id)
-              if r["sid"] != sid and sessions.connected(config, r)]
+    seen = {}
+    others = [f"{r['agent']} ({sessions.status(config, r, seen)[0]})" for r in sessions.records(config, project.id)
+              if r["sid"] != sid and sessions.connected(config, r, seen)]
     if others:
         out.append("Other sessions open on this project, do not overwrite their work: " + ", ".join(others[:4]))
     if current["rev"]:

@@ -38,7 +38,8 @@ def render_session(config, project, record):
 
 def render_project(config, project):
     current = state(config, project.id)
-    every = [(r, *sessions.status(config, r)) for r in sessions.records(config, project.id)]
+    seen = {}
+    every = [(r, *sessions.status(config, r, seen)) for r in sessions.records(config, project.id)]
     shown = [x for x in every if x[1] != "Record"][:8]
     label = min((lab for _, lab, _ in shown), key=sessions.ORDER.index, default="Unknown")
     if current.get("status") == "blocked" and label not in ("Running", "Actively executing"):
@@ -80,8 +81,9 @@ def render_dashboard(config):
             return f"[[Projects/{name}/State|{name}]]" if (config.vault / "Projects" / name / "State.md").exists() else name
 
         records = sessions.records(config)
-        open_now = [(r, *sessions.status(config, r)) for r in records
-                    if sessions.connected(config, r) and r["project"] in states]
+        seen = {}
+        open_now = [(r, *sessions.status(config, r, seen)) for r in records
+                    if sessions.connected(config, r, seen) and r["project"] in states]
         recent = sorted((p.name for p in real if states[p.name]["rev"]), key=lambda n: states[n]["updated"], reverse=True)
         blocks = []
         for name in sorted({r["project"] for r, _, _ in open_now}):

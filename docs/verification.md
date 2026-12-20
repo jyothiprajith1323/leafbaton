@@ -1,4 +1,16 @@
-# Verification log (0.1.0a1, 2026-12-20)
+# Verification log
+
+## 0.1.0a2 (2026-12-20)
+
+| What | Result | How |
+| --- | --- | --- |
+| Claude Code 2.1.353, Codex CLI 0.177.4: handoff with hooks, scripted model | 8/8 | `python3 tests/real_clients.py handoff` (the test records hook approval in a throwaway `CODEX_HOME`) |
+| Claude Code killed mid-turn, then resumed, scripted model | 5/5 | `python3 tests/real_clients.py interrupted` |
+| Real models | none recorded | `python3 scripts/live_verify.py prepare AGENT` |
+
+Still not verified: Antigravity, Gemini CLI, OpenCode, Cursor, VS Code, Claude Desktop.
+
+## 0.1.0a1 (2026-12-20)
 
 | Check | Result | How to repeat |
 | --- | --- | --- |
@@ -15,4 +27,4 @@
 | Benchmarks, 100 to 10,000 notes | see [benchmarks](../benchmarks/README.md) | `python3 benchmarks/run.py` |
 | Pre-publication review of files and history for private data and unsupported claims | no blocking leaks; findings fixed before publication | by a separate AI agent; not a professional security audit |
 
-Not verified: Codex hooks, Antigravity, Gemini CLI, OpenCode, Cursor, VS Code, Claude Desktop, and any real model's behaviour.
+Not verified in 0.1.0a1: Codex hooks, Antigravity, Gemini CLI, OpenCode, Cursor, VS Code, Claude Desktop, and any real model's behaviour.

@@ -1,9 +1,11 @@
 """The verifier for real models, exercised without any model."""
 import json
+import os
 import re
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from helpers import SRC, Sandbox
 
@@ -31,13 +33,22 @@ class Verifier(Sandbox):
         self.assertTrue(live_verify.check(folder, "I have no phrase")["verdict"].startswith("NOT VERIFIED"))
         self.assertEqual(json.loads((folder / "result.json").read_text())["kind"], "real model")
 
-    def test_real_configuration_cannot_leak_in(self):
-        import os
+    def test_every_agent_can_be_verified(self):
+        for agent, hook_agent, event in (("codex", "codex", "SessionStart"), ("antigravity", "agy", "PreInvocation")):
+            folder = live_verify.prepare(agent, self.tmp / agent)
+            phrase = re.search(r"phrase is: (.+)", (folder / "vault/Projects/verify-demo/Agent Handoff.md")
+                               .read_text(encoding="utf-8"))[1]
+            self.env.clear()
+            self.env.update(live_verify.environment(folder / "home"))
+            self.hook(hook_agent, event, folder / "projects/verify-demo", "live")
+            self.assertTrue(live_verify.check(folder, phrase)["verdict"].startswith("VERIFIED"), agent)
 
-        os.environ.update(CLAUDE_CONFIG_DIR="/real", CODEX_HOME="/real", ANTHROPIC_API_KEY="k", XDG_STATE_HOME="/real")
-        env = live_verify.environment(Path("/throwaway"))
-        self.assertFalse({"CLAUDE_CONFIG_DIR", "CODEX_HOME", "ANTHROPIC_API_KEY", "XDG_STATE_HOME"} & set(env))
-        self.assertEqual(env["HOME"], "/throwaway")
+    def test_real_configuration_cannot_leak_in(self):
+        real = dict.fromkeys(("CLAUDE_CONFIG_DIR", "CODEX_HOME", "ANTHROPIC_API_KEY", "XDG_STATE_HOME"), "/real")
+        with mock.patch.dict(os.environ, real):
+            env = live_verify.environment(Path("/throwaway"))
+        self.assertFalse(set(real) & set(env))
+        self.assertEqual((env["HOME"], env["USERPROFILE"]), (str(Path("/throwaway")),) * 2)
 
 
 if __name__ == "__main__":

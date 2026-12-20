@@ -25,7 +25,7 @@ Versions follow semantic versioning. Before 1.0, minor versions may change tool 
 ## Limitations
 
 - Early alpha. Real agents have only been run on one Linux (WSL2) machine.
-- Codex hooks and Antigravity have not been verified with real clients. Other agents' configurations have never been run.
+- Antigravity has not been verified with a real client, and no real-model results are recorded for this release. Other agents' configurations have never been run.
 - No synchronisation between machines; no network or shared-folder support.
 - Search is keyword full-text, not semantic.
 - Memory is only as good as the checkpoints agents write. Instructions ask them to; nothing forces them.

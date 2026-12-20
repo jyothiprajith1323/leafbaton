@@ -158,9 +158,9 @@ class Server:
     def tool_list_sessions(self, args):
         name = self.only or args.get("project")
         project_id = self.project({"project": name}).id if name else None
-        out = []
+        out, seen = [], {}
         for record in sessions.records(self.config, project_id)[:40]:
-            label, why = sessions.status(self.config, record)
+            label, why = sessions.status(self.config, record, seen)
             out.append({"project": record["project"], "agent": record["agent"],
                         "session": sessions.short(record["sid"]), "status": label, "evidence": why,
                         "last_activity": record["last_at"]})

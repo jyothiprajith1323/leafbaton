@@ -34,7 +34,7 @@ def environment(home):
     """The caller's environment minus everything that could point an agent at real configuration."""
     drop = ("CLAUDE", "CODEX", "ANTHROPIC", "OPENAI", "LEAFBATON", "XDG_", "COPILOT", "GEMINI")
     env = {k: v for k, v in os.environ.items() if not k.startswith(drop)}
-    return {**env, "HOME": str(home), "PYTHONPATH": str(SRC)}
+    return {**env, "HOME": str(home), "USERPROFILE": str(home), "PYTHONPATH": str(SRC)}  # Windows reads the second
 
 
 def digest(text):
