@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0a2 (unreleased)
+## 0.1.0a2 (2026-12-20)
 
 Upgrading from 0.1.0a1: install the new version over the old one, then run `leafbaton setup` again with the same agents. Your vault and state need no migration.
 
