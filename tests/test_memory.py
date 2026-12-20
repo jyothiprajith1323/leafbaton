@@ -1,9 +1,11 @@
+import contextlib
 import json
 import os
 import subprocess
 import sys
 import unittest
 from concurrent.futures import ThreadPoolExecutor
+from unittest import mock
 
 from helpers import FAKE_TOKEN, Sandbox
 
@@ -163,6 +165,32 @@ class Concurrency(Sandbox):
         self.assertIn("queued", state["completed"])
         self.assertEqual(list((self.config.state / "queue").glob("*.json")), [])
         self.assertEqual(render.verify(self.config), [])
+
+
+class Crashes(Sandbox):
+    def test_a_writer_killed_at_any_step_is_not_mistaken_for_a_hand_edit(self):
+        alpha = self.repo("alpha")
+        self.save(alpha, completed=["base"])
+        real, calls = storage.atomic, []
+
+        def dying(limit):
+            def write(*args, **kwargs):
+                calls.append(args[0])
+                if len(calls) > limit:
+                    raise KeyboardInterrupt
+                real(*args, **kwargs)
+            return write
+
+        for step in range(12):  # die before the 1st, 2nd, ... file write of a checkpoint
+            calls.clear()
+            with mock.patch.object(storage, "atomic", dying(step)):
+                with contextlib.suppress(KeyboardInterrupt):
+                    self.save(alpha, completed=[f"step {step}"])
+            self.save(alpha, completed=[f"after {step}"])
+            memory.replay(self.config)  # what `leafbaton sync` does with an interrupted checkpoint
+            self.assertEqual(render.verify(self.config), [], f"died at write {step}")
+            self.assertIn(f"after {step}", self.state("alpha")["completed"])
+            self.assertIn(f"after {step}", self.note("Projects/alpha/State.md"))
 
 
 class Notes(Sandbox):

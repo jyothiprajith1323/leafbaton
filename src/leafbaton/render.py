@@ -144,7 +144,7 @@ def verify(config):
             head, marker, _ = text.partition(END)
             import hashlib
 
-            if hashlib.sha256((head + marker).encode()).hexdigest() != hashes[str(path)]:
+            if hashlib.sha256((head + marker).encode()).hexdigest() not in hashes[str(path)]:
                 problems.append(f"hand-edited generated section (kept, not overwritten): {relative}")
     for path in [*(config.state / "sessions").glob("*.json"), *(config.state / "projects").glob("*.json")]:
         try:

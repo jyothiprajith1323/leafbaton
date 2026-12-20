@@ -76,12 +76,15 @@ def write_generated(config, path, body, tail="\n## Notes\n\n", volatile=None):
         hashes = load_json(ledger, {})
         key = str(path)
         for _ in range(3):
-            keep, before = tail, None
+            keep, before, current = tail, None, None
+            # Hashes we may find on disk. Two while a write is in flight, so a killed writer is not
+            # later mistaken for a person editing the note.
+            known = hashes.get(key)
             if path.exists():
                 before = read_text(path)
                 head, marker, rest = before.partition(END)
                 current = hashlib.sha256((head + marker).encode()).hexdigest()
-                if not marker or (key in hashes and current not in (hashes[key], digest)):
+                if not marker or (known and current != digest and current not in known):
                     side = path.with_name(path.stem + " (pending update).md")
                     note = (f"> `{path.name}` was edited by hand above its marker, so it was not "
                             f"overwritten.\n\n{block}\n")
@@ -89,12 +92,14 @@ def write_generated(config, path, body, tail="\n## Notes\n\n", volatile=None):
                         atomic(side, note, 0o644, durable=False)
                     return False
                 keep = "\n" + rest.lstrip("\n") if rest.lstrip("\n") else ""
-                if key in hashes and current == hashes[key] and same(head + marker, block):
+                if known and current in known and same(head + marker, block):
                     return True
                 if read_text(path) != before:
                     continue  # edited while we were preparing
+            hashes[key] = [h for h in (current, digest) if h]
+            atomic(ledger, json.dumps(hashes, indent=1), durable=False)
             atomic(path, block + "\n" + keep, 0o644, durable=False)
-            hashes[key] = digest
+            hashes[key] = [digest]
             atomic(ledger, json.dumps(hashes, indent=1), durable=False)
             return True
     return False
