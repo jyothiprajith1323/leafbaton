@@ -3,6 +3,7 @@ import json
 import sys
 
 from . import __version__, context, memory, projects, search, sessions, storage
+from . import config as configuration
 from .safety import clean
 
 INSTRUCTIONS = ("Shared project memory across coding agents. Before substantial work call get_context with your "
@@ -64,9 +65,22 @@ WRITERS = {"save_checkpoint", "write_note", "update_section"}
 
 class Server:
     def __init__(self, config, read_only=False, only=None):
-        self.config = config
-        config.read_only = config.read_only or read_only
+        self.config, self.read_only = config, read_only
+        if config:
+            config.read_only = config.read_only or read_only
         self.only = only  # restrict every call to this project
+
+    def configured(self):
+        """Load late, so running `leafbaton init` takes effect without restarting the client."""
+        if not self.config:
+            try:
+                self.config = configuration.load()
+            except configuration.NotConfigured:
+                raise ValueError("Leafbaton is not set up on this machine yet. Ask the user to run "
+                                 "`leafbaton init` (or `uvx leafbaton init`) and name the folder that holds "
+                                 "their projects.") from None
+            self.config.read_only = self.config.read_only or self.read_only
+        return self.config
 
     def project(self, args, create=False):
         if args.get("path"):
@@ -82,10 +96,11 @@ class Server:
         return found
 
     def tools(self):
-        return [t for t in TOOLS if not (self.config.read_only and t["name"] in WRITERS)]
+        read_only = self.read_only or bool(self.config and self.config.read_only)
+        return [t for t in TOOLS if not (read_only and t["name"] in WRITERS)]
 
     def call(self, name, args):
-        if self.config.disabled:
+        if self.configured().disabled:
             raise ValueError("Leafbaton is disabled (`leafbaton enable` turns it back on)")
         if name not in {t["name"] for t in self.tools()}:
             raise ValueError("unknown tool, or not available in read-only mode")
@@ -143,9 +158,9 @@ class Server:
     def tool_list_sessions(self, args):
         name = self.only or args.get("project")
         project_id = self.project({"project": name}).id if name else None
-        out = []
+        out, seen = [], {}
         for record in sessions.records(self.config, project_id)[:40]:
-            label, why = sessions.status(self.config, record)
+            label, why = sessions.status(self.config, record, seen)
             out.append({"project": record["project"], "agent": record["agent"],
                         "session": sessions.short(record["sid"]), "status": label, "evidence": why,
                         "last_activity": record["last_at"]})
@@ -169,6 +184,8 @@ class Server:
                                       args["content"], args["base_revision"])
 
     def resources(self):
+        if not self.config:
+            return []
         names = [p.name for p in projects.every(self.config) if self.only in (None, p.name)]
         from urllib.parse import quote
 
@@ -197,16 +214,18 @@ class Server:
             elif method == "resources/read":
                 from urllib.parse import unquote
 
+                self.configured()
                 uri = str(params.get("uri", ""))
                 if not (uri.startswith("leafbaton://project/") and uri.endswith("/state")):
                     raise ValueError("unknown resource")
                 project = self.project({"project": unquote(uri[len("leafbaton://project/"):-len("/state")])})
                 text = storage.read_text(project.folder / "State.md")[:storage.NOTE_LIMIT]
                 reply["result"] = {"contents": [{"uri": uri, "mimeType": "text/markdown", "text": text}]}
+                self.note_runtime("resources/read")
             elif method == "tools/call":
                 try:
                     result = self.call(params.get("name"), params.get("arguments") or {})
-                    self.note_runtime(params)
+                    self.note_runtime(params["name"], (params.get("arguments") or {}).get("agent"))
                     reply["result"] = {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}],
                                        "structuredContent": result, "isError": False}
                 except (ValueError, OSError, RuntimeError) as error:
@@ -218,12 +237,20 @@ class Server:
             reply["error"] = {"code": -32602, "message": type(error).__name__}
         return reply
 
-    def note_runtime(self, params):
-        from .hooks import note_runtime
+    def note_runtime(self, name, agent=None):
+        from .hooks import note_runtime, note_verification
 
-        agent = (params.get("arguments") or {}).get("agent")
-        if agent and not self.config.read_only:
-            note_runtime(self.config, sessions.canonical(agent), mcp_ok=params.get("name"))
+        if self.config.read_only:
+            return
+        try:
+            note_verification(self.config, name if name == "resources/read" else f"mcp:{name}")
+            # Only known client labels belong in diagnostic filenames.
+            label = sessions.canonical(agent)
+            if label not in {"claude", "codex", "agy", "gemini", "cursor", "opencode", "vscode", "claude-desktop"}:
+                label = None
+            note_runtime(self.config, label, mcp_ok=name)
+        except OSError:  # Runtime diagnostics must not turn a successful tool into an error.
+            pass
 
 
 def serve(config, read_only=False, only=None, stdin=None, stdout=None):

@@ -11,3 +11,5 @@
 7. What is still unverified.
 
 Tags: ai, mcp, opensource, python
+
+DEV requires AI assistance to be disclosed and does not allow AI-assisted articles that promote your own project: write this one yourself.

@@ -11,6 +11,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import uuid
 from datetime import datetime
 from pathlib import Path
 
@@ -177,7 +178,7 @@ def remove_entries(edit, entries):
                 items = table.get(entry["event"], [])
                 if value in items:
                     items.remove(value)
-                elif any(NAME in json.dumps(i) for i in items):
+                elif any("_launch.py" in json.dumps(i) for i in items):
                     kept.append(entry)
                 if not items:
                     table.pop(entry["event"], None)
@@ -301,78 +302,192 @@ def detected():
     return [name for name, (_, found, _, _) in AGENTS.items() if found()]
 
 
-def plan(agent):
-    if agent not in AGENTS:
-        raise Refused(f"unknown agent: {agent} (known: {', '.join(AGENTS)})")
+def _run(agent, prepare):
     edits = {}
 
     def edit(path):
-        return edits.setdefault(Path(path), Edit(path))
+        path = Path(path)
+        if path not in edits:
+            edits[path] = prepare(Edit(path))
+        return edits[path]
 
     AGENTS[agent][2](edit)
-    return list(edits.values())
+    return edits
+
+
+def _blank(edit):
+    edit.before = edit.after = None
+    return edit
+
+
+def plan(agent, config=None):
+    """The edits setup would make. With `config`, entries from an earlier install are upgraded."""
+    if agent not in AGENTS:
+        raise Refused(f"unknown agent: {agent} (known: {', '.join(AGENTS)})")
+    record = load_json(manifest_path(config), {}).get(agent, {}) if config else {}
+    wanted = {str(p): e.entries for p, e in _run(agent, _blank).items()} if record else {}
+
+    def upgrade(edit):
+        stale = [e for e in record.get(str(edit.path), {}).get("entries", [])
+                 if e not in wanted.get(str(edit.path), [])]
+        if stale and remove_entries(edit, stale):
+            raise Refused(f"{edit.path}: an entry from an earlier install was changed by hand; remove it first")
+        return edit
+
+    return list(_run(agent, upgrade).values())
 
 
 def manifest_path(config):
     return config.state / "install.json"
 
 
-def _claude_cli(edit):
-    """Returns False when there is no `claude` command, so the file is edited directly."""
-    claude = shutil.which("claude")
-    if not claude:
-        return False
-    def entry(text):
-        return json.loads(text or "{}").get("mcpServers", {}).get(NAME)
-
-    wanted = entry(edit.after)
-    if wanted == entry(edit.before):
-        return True  # nothing of ours changes, so the file is not ours to rewrite
-    if wanted:
-        parts = ["mcp", "add", "-s", "user", "--transport", "stdio", NAME, "--", wanted["command"], *wanted["args"]]
-    else:
-        parts = ["mcp", "remove", "-s", "user", NAME]
+def _current(path):
     try:
-        run = subprocess.run([claude, *parts], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
-    except subprocess.TimeoutExpired:
-        raise Refused(f"`claude {' '.join(parts[:2])}` timed out") from None
-    if run.returncode:
-        raise Refused(f"`claude mcp` failed: {(run.stderr or run.stdout).strip()[:300]}")
-    return True
+        return read_text(path)
+    except FileNotFoundError:
+        return None
 
 
-def _write(config, edits, stamp):
-    saved = config.state / "setup-backups" / stamp
-    for edit in edits:
-        if not edit.changed:
-            continue
-        if edit.before is not None:
-            atomic(saved / re.sub(r"[^A-Za-z0-9.]+", "_", str(edit.path)).strip("_"), edit.before, 0o600)
-        if edit.via_claude and _claude_cli(edit):
-            continue
-        current = read_text(edit.path) if edit.path.is_file() else None
-        if current != edit.before:
-            raise Refused(f"{edit.path} changed while installing; run setup again")
-        if edit.after is None:
-            edit.path.unlink()
+def _claude_entry(text):
+    return json.loads(text or "{}").get("mcpServers", {}).get(NAME)
+
+
+def _claude_cli(edit, claude, outcomes):
+    """Let Claude write its own state file. Check each step and its on-disk result."""
+    previous, wanted = _claude_entry(edit.before), _claude_entry(edit.after)
+    if previous == wanted:
+        return
+
+    def run(parts, expected, result):
+        if _claude_entry(_current(edit.path)) != expected:
+            raise Refused(f"{edit.path}: Leafbaton registration changed during setup")
+        outcomes.append(result)  # the command may update disk before it errors or times out
+        action = f"claude mcp {parts[1]}"
+        try:
+            completed = subprocess.run([claude, *parts], capture_output=True, timeout=60, stdin=subprocess.DEVNULL)
+        except subprocess.TimeoutExpired:
+            raise Refused(f"{action} timed out") from None
+        if completed.returncode:
+            raise Refused(f"{action} failed (exit {completed.returncode})")
+        if _claude_entry(_current(edit.path)) != result:
+            raise Refused(f"{action} did not produce the expected registration in {edit.path}")
+
+    if previous is not None:
+        run(["mcp", "remove", "-s", "user", NAME], previous, None)
+    if wanted is not None:
+        run(["mcp", "add", "-s", "user", "--transport", "stdio", NAME, "--", wanted["command"], *wanted["args"]],
+            None, wanted)
+
+
+def _replace(path, expected, text):
+    def guard():
+        if _current(path) != expected:
+            raise Refused(f"{path} changed during setup or uninstall")
+
+    if text is None:
+        guard()
+        path.unlink()
+    else:
+        atomic(path, text, guard=guard)
+
+
+def _restore(edit, outcomes):
+    current = _current(edit.path)
+    if outcomes is not None:
+        before, actual = map(_claude_entry, (edit.before, current))
+        if actual == before:
+            return
+        if actual not in outcomes:
+            raise Refused("Leafbaton registration was edited concurrently")
+        # Keep Claude's newer state and restore just our registration, including unknown fields.
+        data = json.loads(current or "{}")
+        if before is not None:
+            data.setdefault("mcpServers", {})[NAME] = before
         else:
-            atomic(edit.path, edit.after)  # keeps the file's permissions; new files are private
+            data.get("mcpServers", {}).pop(NAME, None)
+        _replace(edit.path, current, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+    elif current != edit.before:
+        _replace(edit.path, edit.after, edit.before)
+
+
+def _reconcile(config, manifest, agent, record, attempted):
+    """On incomplete rollback, record only managed entries still present on the affected paths."""
+    old = manifest.get(agent, {})
+    for edit, _ in attempted:
+        path = str(edit.path)
+        candidates = list(old.get(path, {}).get("entries", []))
+        item = record.get(path, {})
+        candidates.extend(entry for entry in item.get("entries", []) if entry not in candidates)
+        absent = missing(path, candidates)
+        present = [entry for entry in candidates if entry not in absent]
+        if present:
+            old[path] = {**item, **old.get(path, {}), "entries": present}
+        else:
+            old.pop(path, None)
+    if old:
+        manifest[agent] = old
+    else:
+        manifest.pop(agent, None)
+    atomic(manifest_path(config), json.dumps(manifest, indent=1))
+
+
+def _write(config, agent, edits, manifest, record):
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    saved = config.state / "setup-backups" / f"{stamp}-{uuid.uuid4().hex[:12]}"
+    changes = [edit for edit in edits if edit.changed]
+    snapshots = {}
+    attempted = []
+    manifest_before = _current(manifest_path(config))
+    desired = {**manifest, agent: record} if record else {key: value for key, value in manifest.items() if key != agent}
+    try:
+        for index, edit in enumerate(changes):
+            snapshot = f"{index}-{edit.path.name}" if edit.before is not None else None
+            if snapshot is not None:
+                atomic(saved / snapshot, edit.before, 0o600)
+            snapshots[str(edit.path)] = snapshot
+        if snapshots:
+            atomic(saved / "files.json", json.dumps(snapshots, indent=2) + "\n", 0o600)
+        for edit in changes:
+            if _current(edit.path) != edit.before:
+                raise Refused(f"{edit.path} changed during setup or uninstall")
+            claude = shutil.which("claude") if edit.via_claude else None
+            outcomes = [] if claude else None
+            attempted.append((edit, outcomes))
+            if claude:
+                _claude_cli(edit, claude, outcomes)
+            else:
+                _replace(edit.path, edit.before, edit.after)
+        _replace(manifest_path(config), manifest_before, json.dumps(desired, indent=1))
+    except (OSError, ValueError, TypeError, AttributeError) as failure:
+        errors = []
+        for edit, outcomes in reversed(attempted):
+            try:
+                _restore(edit, outcomes)
+            except (OSError, ValueError, TypeError, AttributeError) as error:
+                errors.append(f"{edit.path} ({type(error).__name__})")
+        if errors:
+            try:
+                _reconcile(config, manifest, agent, record, attempted)
+            except (OSError, ValueError, TypeError, AttributeError):
+                errors.append(f"{manifest_path(config)} could not be reconciled")
+            reason = str(failure) if isinstance(failure, Refused) else type(failure).__name__
+            raise Refused(f"{reason}; rollback failed for {', '.join(errors)}. Backups and file map: {saved}") from None
+        path = getattr(failure, "filename", None) or (attempted[-1][0].path if attempted else saved)
+        reason = str(failure) if isinstance(failure, Refused) else f"{path}: {type(failure).__name__}"
+        raise Refused(reason) from None
     return saved
 
 
 def apply(config, agent, edits=None):
-    edits = edits or plan(agent)
     with config.lock("install"):
+        edits = edits or plan(agent, config)
         manifest = load_json(manifest_path(config), {})
-        record = manifest.get(agent, {})
+        record = dict(manifest.get(agent, {}))
         for edit in edits:
-            old = record.get(str(edit.path), {"created": edit.before is None and not edit.via_claude, "entries": []})
-            old["via_claude"] = edit.via_claude
-            old["entries"] += [e for e in edit.entries if e not in old["entries"]]
-            record[str(edit.path)] = old
-        saved = _write(config, edits, datetime.now().strftime("%Y%m%d-%H%M%S"))
-        manifest[agent] = record
-        atomic(manifest_path(config), json.dumps(manifest, indent=1))
+            path = str(edit.path)
+            created = record.get(path, {}).get("created", edit.before is None and not edit.via_claude)
+            record[path] = {"created": created, "via_claude": edit.via_claude, "entries": list(edit.entries)}
+        saved = _write(config, agent, edits, manifest, record)
     return [str(e.path) for e in edits if e.changed], saved
 
 
@@ -392,10 +507,28 @@ def uninstall(config, agent, dry_run=False):
                 edit.after = None
             edits.append(edit)
         if not dry_run:
-            _write(config, edits, datetime.now().strftime("%Y%m%d-%H%M%S"))
-            del manifest[agent]
-            atomic(manifest_path(config), json.dumps(manifest, indent=1))
+            _write(config, agent, edits, manifest, {})
     return edits, kept
+
+
+def dead_paths(entries):
+    """Interpreter and script paths in our entries that no longer exist (moved or reinstalled tool)."""
+    commands = []
+    for entry in entries:
+        value = entry["value"]
+        if entry["kind"] == "server":
+            command = value.get("command")
+            commands.append(command if isinstance(command, list) else [command, *value.get("args", [])])
+        elif entry["kind"] in ("hook", "named"):
+            text = json.dumps(value)
+            for found in re.findall(r'"command": ("(?:[^"\\]|\\.)*")', text):
+                line = json.loads(found).split(" 2>")[0]
+                commands.append([p.strip('"') for p in shlex.split(line, posix=os.name != "nt")])
+        elif entry["kind"] == "toml":
+            lines = dict(line.split(" = ", 1) for line in value.splitlines() if " = " in line)
+            commands.append([json.loads(lines["command"]), *json.loads(lines["args"])])
+    return [p for parts in commands for p in parts
+            if p and os.path.isabs(p) and (p == parts[0] or p.endswith("_launch.py")) and not os.path.exists(p)]
 
 
 def missing(path, entries):

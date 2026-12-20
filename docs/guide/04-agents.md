@@ -5,7 +5,7 @@
 | Agent | MCP tools | Automatic context | Automatic progress facts | How it was checked |
 | --- | --- | --- | --- | --- |
 | Claude Code | yes | yes | yes | real client, scripted model (2.1.353) |
-| Codex CLI | yes | after `/hooks` approval | after approval | MCP: real client, scripted model (0.177.4). Hooks: **not verified with a real client** |
+| Codex CLI | yes | after `/hooks` approval | after approval | MCP and hooks: real program, scripted model (0.177.4) |
 | Antigravity CLI | yes | yes | yes | config and hook format from official docs; **not verified with a real client** |
 | Gemini CLI, OpenCode, Cursor, VS Code / Copilot, Claude Desktop | yes | no (instructions, or call the tool) | no | config written from official docs; **never run** |
 

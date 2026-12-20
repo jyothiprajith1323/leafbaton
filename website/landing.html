@@ -20,7 +20,7 @@
   decisions    Store tasks as JSON with a schema version
   problems     No locking: two writers can lose a task
   next_action  Phase 2: priorities and due dates</pre>
-    <pre id="p2" role="tabpanel" aria-labelledby="t2" hidden>session starts and receives (Codex hooks need your approval; not yet verified):
+    <pre id="p2" role="tabpanel" aria-labelledby="t2" hidden>session starts and receives (Codex hooks need your approval):
   next_action  Phase 2: priorities and due dates
   blockers     No locking: two writers can lose a task
 
@@ -35,6 +35,11 @@ save_checkpoint
   completed    Sort by priority and due date
   approvals    Add an edit command?</pre>
   </div>
+</section>
+
+<section><h2 id="video">Recorded handoff</h2>
+<p>48 seconds. Real Claude Code and Codex CLI with <strong>scripted model replies</strong>, on a synthetic project: what each one saved and received.</p>
+<video controls preload="none" playsinline width="1280" height="720" style="width:100%;height:auto" poster="demo-poster.png" src="demo.mp4" aria-label="Recorded handoff between coding agents"></video>
 </section>
 
 <section><h2 id="problem">The problem</h2>
@@ -57,7 +62,7 @@ leafbaton setup</pre></section>
 <section><h2 id="agents">Agents</h2>
 <table><tr><th>Client</th><th>Integration</th><th>Verification</th></tr>
 <tr><td>Claude Code</td><td>MCP + hooks</td><td>Real client, scripted model: 11/11</td></tr>
-<tr><td>Codex CLI</td><td>MCP + hooks</td><td>MCP: real client, scripted model, 6/6. Hooks not verified</td></tr>
+<tr><td>Codex CLI</td><td>MCP + hooks</td><td>Real program, scripted model: MCP 6/6, hooks and handoff 8/8 (approval recorded by the test)</td></tr>
 <tr><td>Antigravity CLI</td><td>MCP + hooks</td><td>From official docs; not verified</td></tr>
 <tr><td>Gemini CLI, OpenCode, Cursor, VS Code, Claude Desktop</td><td>MCP (instruction file for Gemini CLI, OpenCode)</td><td>Config only; never run</td></tr></table>
 <p class="dim">A scripted model is a local stand-in for the model API: it tests the plumbing, not model behaviour.</p></section>

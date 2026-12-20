@@ -10,4 +10,7 @@ Drafts only. **Nothing here is posted without the maintainer's review.**
 6. Product Hunt only once PyPI installation exists.
 7. Directory and registry submissions once the package is on PyPI.
 
-Rules: no bought or solicited stars, no automated posting, no fake accounts, and every claim must match the README's status table. Media: [simulated handoff video](../media/handoff-simulation.webm), [website screenshot](../media/website.png).
+Rules: no bought or solicited stars, no automated posting, no fake accounts, and every claim must match the README's status table. Media: [recorded handoff, scripted model replies](../../website/assets/demo.mp4), [screenshot](../media/screenshot-2.png), [social card](../../website/assets/social.png), [website screenshot](../media/website.png).
+
+Venues, order and rules for each: [directories.md](directories.md).
+- [Awesome lists and directories](awesome-lists.md)

@@ -8,6 +8,7 @@
   "packages": [
     {
       "registryType": "pypi",
+      "runtimeHint": "uvx",
       "identifier": "leafbaton",
       "version": "0.1.0a2",
       "transport": { "type": "stdio" },

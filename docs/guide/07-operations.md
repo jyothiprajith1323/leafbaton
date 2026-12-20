@@ -36,6 +36,20 @@ uv tool uninstall leafbaton
 
 Uninstall removes only the entries setup added; an entry you changed afterwards is reported and left. Your vault, state and backups stay. Delete those folders yourself if you want them gone. Run `leafbaton uninstall` **before** removing the package.
 
+### Recover a failed setup or uninstall
+
+Close the affected client before manual recovery. If setup reports a rollback failure, open the backup directory named in the
+error. Its `files.json` maps each configuration path to the name of its private snapshot. A null value means the file did
+not exist before the operation.
+
+For Claude Code, open the snapshot for `.claude.json` and copy only the `mcpServers.leafbaton` entry back into the current file.
+Keep all other current settings. If the current entry was edited after setup began, compare the two versions and choose
+which one to keep. For other files, merge only the affected Leafbaton settings, hooks or instructions from the snapshots.
+If a file had no snapshot, remove only the Leafbaton entries the operation created. Keep backups private because agent
+configuration can contain credentials. Run `leafbaton doctor` after recovery. If setup subsequently refuses an old or
+hand-edited registration, keep a copy of that entry, remove it explicitly, then run setup again.
+
+
 ## Troubleshooting
 
 | Symptom | Check |

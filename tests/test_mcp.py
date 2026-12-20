@@ -22,6 +22,9 @@ class Stdio(Sandbox):
         replies = self.session(messages, *flags)[1:]
         return [r["result"] for r in replies]
 
+    def last_mcp_call(self):
+        return json.loads((self.config.state / "runtime/mcp.json").read_text(encoding="utf-8"))["mcp_ok"]["what"]
+
     def test_initialize_list_and_resources(self):
         self.save(self.repo("alpha"), completed=["x"])
         replies = self.session([
@@ -39,6 +42,7 @@ class Stdio(Sandbox):
         self.assertLess(len(json.dumps(tools)), 6000, "tool list must stay cheap for the model's context")
         self.assertEqual(replies[2]["result"]["resources"][0]["uri"], "leafbaton://project/alpha/state")
         self.assertIn("current state", replies[3]["result"]["contents"][0]["text"])
+        self.assertEqual(self.last_mcp_call(), "resources/read")
         self.assertEqual(replies[4]["error"]["code"], -32601)
 
     def test_checkpoint_context_search_and_notes(self):
@@ -52,6 +56,7 @@ class Stdio(Sandbox):
             ("write_note", {"project": "alpha", "note": "Roadmap.md", "content": "# R\n\n## Now\nx\n", "mode": "create"}),
             ("read_note", {"project": "alpha", "note": "Roadmap.md"}))
         self.assertTrue(saved["structuredContent"]["applied"])
+        self.assertEqual(self.last_mcp_call(), "read_note")
         self.assertIn("tests", ctx["structuredContent"]["context"])
         self.assertEqual(projects["structuredContent"]["total"], 1)
         self.assertEqual(history["structuredContent"]["checkpoints"][0]["completed"], ["parser"])

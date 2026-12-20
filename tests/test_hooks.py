@@ -1,9 +1,10 @@
 import json
 import unittest
+from unittest import mock
 
 from helpers import FAKE_TOKEN, Sandbox
 
-from leafbaton import projects, sessions
+from leafbaton import projects, render, sessions, system
 
 
 class Lifecycle(Sandbox):
@@ -96,6 +97,37 @@ class Lifecycle(Sandbox):
                                 env=self.env, capture_output=True, text=True, timeout=30)
         self.assertNotIn("hijacked", result.stdout + result.stderr)
         self.assertIn("alpha", result.stdout)
+
+
+class ClientProcess(unittest.TestCase):
+    def chain(self, name, *ttys):
+        """A process tree: our parent is pid 1, its parent pid 2, ... all named `name`."""
+        return {pid: {"ppid": pid + 1, "tty": tty, "start": str(pid), "name": name} for pid, tty in enumerate(ttys, 1)}
+
+    def test_never_attaches_to_an_outer_client(self):
+        for name, ttys, expected in (("claude", (0, 34816), (1, "1")),  # headless run inside an interactive one
+                                     ("claude", (34816,), (1, "1")),
+                                     ("codex", (0, 34816), None)):      # background server
+            with mock.patch.object(system, "process", self.chain(name, *ttys).get):
+                self.assertEqual(system.client_process(name, 1), expected, (name, ttys))
+
+
+class ManyOldSessions(Sandbox):
+    def test_views_read_the_session_files_a_fixed_number_of_times(self):
+        """Sessions that never ended pile up. Each must not cause the whole folder to be read again."""
+        project = projects.locate(self.config, self.repo("alpha"))
+        for number in range(40):
+            record = sessions.new_record(project, "claude", f"old-{number}")
+            record.update(event="Stop", last_event_at=record["last_at"])
+            sessions.save(self.config, record)
+        with mock.patch.object(sessions, "records", wraps=sessions.records) as read, \
+                mock.patch.object(system, "terminals", return_value=1) as scan:
+            render.render_dashboard(self.config)
+            render.render_project(self.config, project)
+        self.assertLessEqual(read.call_count, 4)
+        self.assertLessEqual(scan.call_count, 2)
+        dashboard = (self.config.vault / "Dashboard.md").read_text(encoding="utf-8")
+        self.assertEqual(dashboard.count("· claude `"), 1)  # one terminal is open: one session is connected
 
 
 class Handoff(Sandbox):

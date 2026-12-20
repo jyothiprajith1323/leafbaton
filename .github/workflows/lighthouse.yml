@@ -1,17 +1,36 @@
 name: Lighthouse
 on:
   workflow_dispatch:
-permissions:
-  contents: read
+permissions: {}
 jobs:
   audit:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - name: Audit the live site
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { enable-cache: false }
+      - name: Build and serve this branch's site
+        run: |
+          uv run --with markdown-it-py==4.0.0 python website/build.py --out _site
+          python3 -m http.server 8000 --directory _site >/dev/null 2>&1 &
+          sleep 2
+      - name: Audit, five runs each
         run: |
           for mode in mobile desktop; do
             flag=""; [ $mode = desktop ] && flag="--preset=desktop"
-            npx --yes lighthouse@13.9.1 https://jyothiprajith1323.github.io/leafbaton/ $flag --quiet \
-              --chrome-flags="--headless=new --no-sandbox" --output=json --output-path=$mode.json
-            jq -r --arg m $mode '"\($m) benchmarkIndex=\(.environment.benchmarkIndex) " + ([.categories[] | "\(.id)=\(.score * 100)"] | join(" "))' $mode.json | tee -a "$GITHUB_STEP_SUMMARY"
+            for run in 1 2 3 4 5; do
+              npx --yes lighthouse@13.9.1 http://127.0.0.1:8000/ $flag --quiet \
+                --chrome-flags="--headless=new --no-sandbox" --output=json --output-path=$mode-$run.json
+            done
+            jq -rs --arg m $mode '
+              def median: sort | .[length/2|floor];
+              "\($m) runs=\(length) benchmarkIndex=\([.[].environment.benchmarkIndex] | median) "
+              + ([.[0].categories | keys[]] as $k | . as $all
+                 | [$k[] as $c | "\($c)=\([$all[].categories[$c].score * 100] | median)"] | join(" "))
+              + " tbt_ms=\([.[].audits["total-blocking-time"].numericValue] | median | floor)"
+              + " lcp_ms=\([.[].audits["largest-contentful-paint"].numericValue] | median | floor)"' \
+              $mode-?.json | tee -a "$GITHUB_STEP_SUMMARY"
           done

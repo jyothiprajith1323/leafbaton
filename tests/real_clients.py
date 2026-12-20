@@ -7,14 +7,18 @@ its tools and run hooks. It says nothing about whether a real model follows the 
 
     python3 tests/real_clients.py claude
     python3 tests/real_clients.py codex
+    python3 tests/real_clients.py handoff       # claude -> codex (hooks approved in the fixture) -> claude
+    python3 tests/real_clients.py interrupted   # claude killed mid-turn
 """
 import json
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -156,7 +160,7 @@ def claude(fx, url):
     check("context reaches the model after compaction", "Next action: Start phase B" in json.dumps(LOG))
 
 
-def codex(fx, url):
+def configure_codex(fx, url):
     config = fx.home / ".codex/config.toml"
     server = config.read_text()
     approvals = "".join(f"[mcp_servers.leafbaton.tools.{t}]\napproval_mode = \"approve\"\n"
@@ -165,6 +169,9 @@ def codex(fx, url):
         'model = "gpt-6.2-sol"\nmodel_provider = "stub"\napproval_policy = "never"\nsandbox_mode = "workspace-write"\n'
         f'[model_providers.stub]\nname = "stub"\nbase_url = "{url}/v1"\nenv_key = "STUB_KEY"\nwire_api = "responses"\n'
         f'[projects.{json.dumps(str(fx.project))}]\ntrust_level = "trusted"\n{server}{approvals}')
+
+def codex(fx, url):
+    configure_codex(fx, url)
     project = str(fx.project)
     fx.leafbaton("checkpoint", stdin=json.dumps(
         {"path": project, "agent": "claude", "session_id": "c1", "completed": ["phase A"],
@@ -184,16 +191,125 @@ def codex(fx, url):
                                                  for s in fx.sessions()), fx.sessions())
 
 
+def trust_codex_hooks(fx):
+    """Approve the fixture's hooks as `/hooks` does: record each hook's current hash in the throwaway
+    CODEX_HOME. The test plays the person who reviews them; the real configuration is never involved."""
+    server = subprocess.Popen(["codex", "app-server"], env=fx.env, cwd=fx.project, text=True,
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    watchdog = threading.Timer(40, server.kill)
+    watchdog.start()
+    try:
+        def call(number, method, params):
+            server.stdin.write(json.dumps({"id": number, "method": method, "params": params}) + "\n")
+            server.stdin.flush()
+            for line in server.stdout:
+                reply = json.loads(line)
+                if reply.get("id") == number:
+                    return reply["result"]
+            raise RuntimeError(f"codex app-server gave no reply to {method}")
+
+        call(1, "initialize", {"clientInfo": {"name": "leafbaton-test", "version": "1"}})
+        server.stdin.write('{"method":"initialized"}\n')
+        listed = call(2, "hooks/list", {"cwds": [str(fx.project)]})
+    finally:
+        watchdog.cancel()
+        server.kill()
+    hooks = [h for entry in listed["data"] for h in entry["hooks"]]
+    with (fx.home / ".codex/config.toml").open("a") as handle:
+        for hook in hooks:
+            handle.write(f'\n[hooks.state.{json.dumps(hook["key"])}]\ntrusted_hash = {json.dumps(hook["currentHash"])}\n')
+    return len(hooks)
+
+
+def handoff(fx, url):
+    """Claude, then Codex with approved hooks, then Claude again, on one project."""
+    project = str(fx.project)
+    claude_env = {"ANTHROPIC_BASE_URL": url, "ANTHROPIC_API_KEY": "sk-ant-fake-local-test",
+                  "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1"}
+
+    def claude_turn(prompt):
+        return fx.run(["claude", "-p", prompt, "--output-format", "json", "--permission-mode", "acceptEdits",
+                       "--allowedTools", "mcp__leafbaton"], **claude_env)
+
+    configure_codex(fx, url)
+    check("codex hooks listed and approved in the fixture", trust_codex_hooks(fx) >= 5)
+
+    PLAN[:] = [("mcp__leafbaton__save_checkpoint", {"path": project, "agent": "claude", "completed": ["phase A"],
+                                                    "next_action": "Start phase B"})]
+    claude_turn("build phase A")
+    check("claude saved the first checkpoint", fx.state().get("next_action") == "Start phase B")
+
+    LOG.clear()
+    PLAN[:] = [("save_checkpoint", {"path": project, "agent": "codex", "based_on": 0, "completed": ["late note"],
+                                    "next_action": "a stale plan"}),
+               ("save_checkpoint", {"path": project, "agent": "codex", "based_on": 2, "completed": ["phase B"],
+                                    "next_action": "Start phase C"})]
+    result = fx.run(["codex", "exec", "--skip-git-repo-check", "continue the work"], STUB_KEY="fake")
+    first = json.dumps(LOG[:1])
+    check("codex first model request carried Claude's handoff, before any tool call",
+          "Next action: Start phase B" in first, result.stderr)
+    state = fx.state()
+    check("a stale writer added work but could not replace the plan",
+          "late note" in state["completed"] and any("a stale plan" in c for c in state["history"][1].values()
+                                                    if isinstance(c, str)), state)
+    check("codex then saved with the current revision", state.get("next_action") == "Start phase C", state)
+    records = [s for s in fx.sessions() if s["agent"] == "codex"]
+    record = next((s for s in records if s["sid"] != "manual"), {})
+    check("codex hooks recorded the session and its context", bool(record.get("context_given")), record)
+    check("no codex hook failed", "hook: " not in result.stderr or "Failed" not in result.stderr, result.stderr)
+
+    LOG.clear()
+    PLAN[:] = []
+    claude_turn("what next")
+    check("claude then received Codex's handoff", "Next action: Start phase C" in json.dumps(LOG[:1]))
+
+
+def interrupted(fx, url):
+    """Kill the real client mid-turn, then check nothing is lost and the next session recovers."""
+    env = {**fx.env, "ANTHROPIC_BASE_URL": url, "ANTHROPIC_API_KEY": "sk-ant-fake-local-test",
+           "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "DISABLE_AUTOUPDATER": "1"}
+    command = ["claude", "-p", "start", "--permission-mode", "acceptEdits",
+               "--allowedTools", "mcp__leafbaton,Bash(sleep:*)"]
+    PLAN[:] = [("mcp__leafbaton__save_checkpoint", {"path": str(fx.project), "agent": "claude",
+                                                    "completed": ["before the crash"], "next_action": "resume here"}),
+               ("Write", {"file_path": str(fx.project / "half_done.py"), "content": "x = 1\n"}),
+               ("Bash", {"command": "sleep 30", "description": "wait"})]
+    process = subprocess.Popen(command, env=env, cwd=fx.project, stdin=subprocess.DEVNULL,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    spool = fx.home / ".local/state/leafbaton/spool"
+    deadline = time.time() + 40
+    while time.time() < deadline and not (list(spool.glob("*.jsonl")) and not PLAN):
+        time.sleep(0.2)
+    time.sleep(1)
+    os.killpg(process.pid, signal.SIGKILL)
+    process.wait()
+    listing = fx.leafbaton("sessions")
+    check("the killed session is not shown as active or completed",
+          any(word in listing for word in ("Interrupted", "Disconnected")), listing)
+    fx.leafbaton("sync")
+    record = fx.sessions()[0]
+    check("work observed before the kill was kept", any("half_done.py" in f for f in record["files"]), record)
+    check("the saved checkpoint survived", fx.state().get("next_action") == "resume here")
+    check("state is consistent", "consistent" in fx.leafbaton("verify"))
+    LOG.clear()
+    PLAN[:] = []
+    fx.run(command[:2] + ["continue"] + command[3:], **{k: v for k, v in env.items() if k not in fx.env})
+    check("the next session receives where it stopped", "Next action: resume here" in json.dumps(LOG[:1]))
+
+
 def main(which):
-    if not shutil.which(which):
-        raise SystemExit(f"{which} is not installed")
+    needed = {"handoff": ["claude", "codex"], "interrupted": ["claude"]}.get(which, [which])
+    for binary in needed:
+        if not shutil.which(binary):
+            raise SystemExit(f"{binary} is not installed")
     server = ThreadingHTTPServer(("127.0.0.1", 0), Stub)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     fx = Fixture()
     try:
         fx.leafbaton("setup", "--yes", "--vault", str(fx.dir / "vault"), "--root", str(fx.dir / "root"),
-                     "--agent", which)
-        {"claude": claude, "codex": codex}[which](fx, f"http://127.0.0.1:{server.server_port}")
+                     *[x for name in needed for x in ("--agent", name)])
+        scenario = {"claude": claude, "codex": codex, "handoff": handoff, "interrupted": interrupted}[which]
+        scenario(fx, f"http://127.0.0.1:{server.server_port}")
     finally:
         server.shutdown()
         if "--keep" in sys.argv:

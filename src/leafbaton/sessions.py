@@ -63,21 +63,33 @@ def records(config, project_id=None):
     return sorted(out, key=lambda r: r.get("last_at", ""), reverse=True)
 
 
-def connected(config, record):
-    """True, False, or None when this platform or client gives no way to tell."""
+def connected(config, record, seen=None):
+    """True, False, or None when this platform or client gives no way to tell.
+
+    Pass one dict as `seen` when checking many records: session files and the process table are then
+    read once per group instead of once per record.
+    """
     if record.get("ended") or record["agent"] == "manual" or not record.get("event"):
         return False
     if record.get("client_pid"):
         return system.alive(record["client_pid"], record.get("client_start"))
-    open_now = system.terminals(record["agent"], record.get("top", ""))
+    seen = {} if seen is None else seen
+    where = ("open", record["agent"], record.get("top", ""))
+    if where not in seen:
+        seen[where] = system.terminals(*where[1:])
+    open_now = seen[where]
     if open_now is None:
         return None
-    peers = [r for r in records(config, record["project_id"]) if r["agent"] == record["agent"]
-             and r.get("event") and not r.get("ended") and not r.get("client_pid")]
-    return record["sid"] in [r["sid"] for r in peers[:open_now]]
+    if not open_now:
+        return False
+    group = ("peers", record["agent"], record["project_id"])
+    if group not in seen:
+        seen[group] = [r["sid"] for r in records(config, record["project_id"]) if r["agent"] == record["agent"]
+                       and r.get("event") and not r.get("ended") and not r.get("client_pid")]
+    return record["sid"] in seen[group][:open_now]
 
 
-def status(config, record):
+def status(config, record, seen=None):
     """(label, evidence), from recorded events and live processes only. Idle is not stale."""
     from .memory import now
     from datetime import datetime
@@ -92,7 +104,7 @@ def status(config, record):
     if not event:
         return "Unknown", "no lifecycle events (MCP calls only)"
     age = (now() - datetime.fromisoformat(record.get("last_event_at") or record["last_at"])).total_seconds() / 3600
-    up = connected(config, record)
+    up = connected(config, record, seen)
     mid_turn = event in MID_TURN
     if up is False:
         if event == "interrupted":
@@ -127,7 +139,8 @@ def resolve(config, agent, given, project):
         own = [r for r in here if r.get("client_pid") == client[0]]
         if own:
             return own[0]["sid"]
-    here = [r for r in here if connected(config, r) is not False]
+    seen = {}
+    here = [r for r in here if connected(config, r, seen) is not False]
     return here[0]["sid"] if len(here) == 1 else None
 
 

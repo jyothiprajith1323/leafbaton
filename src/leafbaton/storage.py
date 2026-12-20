@@ -4,6 +4,7 @@ import json
 import os
 import re
 import time
+from contextlib import suppress
 from pathlib import Path
 
 from .safety import confine, redact
@@ -24,8 +25,8 @@ def retrying(action, seconds=5.0):
             time.sleep(0.02)
 
 
-def atomic(path, text, mode=None, durable=True):
-    """Replace a file whole or not at all. durable=False skips the flush, for views we can rebuild."""
+def atomic(path, text, mode=None, durable=True, *, guard=None):
+    """Replace a file atomically. Run guard just before publishing; rebuildable views may skip syncing."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     if mode is None:
@@ -37,7 +38,18 @@ def atomic(path, text, mode=None, durable=True):
         if durable:
             handle.flush()
             os.fsync(handle.fileno())
-    retrying(lambda: os.replace(temporary, path))
+
+    def replace():
+        if guard is not None:
+            guard()
+        os.replace(temporary, path)
+
+    try:
+        retrying(replace)
+    except BaseException:
+        with suppress(OSError):
+            temporary.unlink(missing_ok=True)
+        raise
 
 
 def load_json(path, default=None):
