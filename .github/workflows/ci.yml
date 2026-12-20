@@ -16,8 +16,9 @@ jobs:
         python: ["3.10", "3.14"]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 } # the upgrade test reads the previous release tag
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with: { python-version: "${{ matrix.python }}" }
       - name: Tests
         working-directory: tests
@@ -25,13 +26,15 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-        with: { fetch-depth: 0 }
-      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, fetch-depth: 0 }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - name: Lint
         run: uvx ruff check src tests benchmarks scripts website
       - name: Official MCP SDK client
         run: cd tests && uv run --python 3.13 --with mcp python -m unittest test_sdk_compat
+      - name: Versions agree
+        run: python3 scripts/check_versions.py
       - name: Documentation links
         run: python3 scripts/check_links.py
       - name: No runtime dependencies (keeps the licence audit trivial)
@@ -44,4 +47,4 @@ jobs:
           leafbaton init --yes --vault "$RUNNER_TEMP/v" --root "$RUNNER_TEMP/p"
           leafbaton demo && leafbaton verify && leafbaton doctor
       - name: Secret scan
-        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks:latest git /repo --redact --no-banner
+        run: docker run --rm -v "$PWD:/repo" ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git /repo --redact --no-banner
