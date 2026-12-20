@@ -25,3 +25,18 @@ Synthetic vaults of random words (about 200 words a note) across 10 projects, dr
 Projects are git repositories with one commit; a large repository may make git slower.
 
 **Limits of these numbers:** one machine; warm disk cache (the notes had just been written), so a cold start after reboot will be slower; `verify` was run once per size.
+
+## Checkpoint latency and its tail
+
+`python3 benchmarks/profile_checkpoint.py --notes 100 10000 --sessions 0 300 --samples 200` calls `save_checkpoint` in-process and times each part of every call. Raw results: [checkpoint-profile.json](checkpoint-profile.json). Measured 2026-12-20 on the development laptop (i5-7200U, 5400 rpm HDD, WSL2). "Old sessions" are session records that never received an end event.
+
+| Vault notes | Old sessions | p50 | p95 | p99 | bare 4 KB fsync p50 / p99 |
+| --- | --- | --- | --- | --- | --- |
+| 100 | 0 | 258 ms | 589 ms | 702 ms | 132 / 457 ms |
+| 100 | 300 | 435 ms | 884 ms | 1016 ms | 150 / 611 ms |
+| 10,000 | 0 | 380 ms | 784 ms | 1051 ms | 159 / 584 ms |
+| 10,000 | 300 | 448 ms | 905 ms | 1350 ms | 118 / 650 ms |
+
+- **The disk sets the floor.** A checkpoint makes two durable writes (the queued request, then the project state), and `fsync` is most of the time in every row. Both are kept. The differences between 100 and 10,000 notes are in `fsync` time; the checkpoint path does not scan notes.
+- **One real bottleneck was fixed.** Liveness lookups reread every session file once per session, so 300 old sessions made one dashboard render take 9 s. It now takes about 0.07 s. A test guards the number of reads.
+- The 1.9 s worst case reported for 0.1.0a1 was the maximum of 7 runs through `run.py`, which starts a process per call. It is not directly comparable with these in-process numbers, and nothing here shows that this disk's tail has shrunk.

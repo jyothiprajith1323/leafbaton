@@ -67,7 +67,7 @@ def scenes(t):
         ("3 · Codex finishes the next phase", "and records where it stopped", saved(t["codex_saved"]), 6),
         ("4 · Another client picks it up", "The official MCP SDK client (not a coding agent) calls get_context",
          received(t["sdk_received"], "Next action"), 8),
-        ("5 · You review the vault", "Projects/redorbit/State.md: plain Markdown on your disk", vault[:12], 8),
+        ("5 · You review the vault", "Projects/redorbit/State.md: plain Markdown on your disk", vault[2:13], 8),
     ]
 
 

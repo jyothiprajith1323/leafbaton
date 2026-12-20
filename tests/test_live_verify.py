@@ -40,7 +40,8 @@ class Verifier(Sandbox):
                                .read_text(encoding="utf-8"))[1]
             self.env.clear()
             self.env.update(live_verify.environment(folder / "home"))
-            self.hook(hook_agent, event, folder / "projects/verify-demo", "live")
+            first = {"invocationNum": 0} if agent == "antigravity" else {}  # agy gets context on its first call only
+            self.hook(hook_agent, event, folder / "projects/verify-demo", "live", **first)
             self.assertTrue(live_verify.check(folder, phrase)["verdict"].startswith("VERIFIED"), agent)
 
     def test_real_configuration_cannot_leak_in(self):
