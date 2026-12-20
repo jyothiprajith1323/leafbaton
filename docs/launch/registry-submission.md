@@ -37,6 +37,7 @@ A PyPI version can never be uploaded twice. If something is wrong, yank it and r
 
 ```bash
 uvx leafbaton@0.1.0a2 --version
+uvx leafbaton --version          # unpinned must also resolve while only pre-releases exist
 pipx install leafbaton==0.1.0a2
 curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.jyothiprajith1323/leafbaton"
 ```

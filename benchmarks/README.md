@@ -38,5 +38,5 @@ Projects are git repositories with one commit; a large repository may make git s
 | 10,000 | 300 | 448 ms | 905 ms | 1350 ms | 118 / 650 ms |
 
 - **The disk sets the floor.** A checkpoint makes two durable writes (the queued request, then the project state), and `fsync` is most of the time in every row. Both are kept. The differences between 100 and 10,000 notes are in `fsync` time; the checkpoint path does not scan notes.
-- **One real bottleneck was fixed.** Liveness lookups reread every session file once per session, so 300 old sessions made one dashboard render take 9 s. It now takes about 0.07 s. A test guards the number of reads.
+- **One real bottleneck was fixed.** Liveness lookups reread every session file once per session, so 300 old sessions made one dashboard render take 6 to 8 s. It now takes about 0.07 s. A test guards the number of reads.
 - The 1.9 s worst case reported for 0.1.0a1 was the maximum of 7 runs through `run.py`, which starts a process per call. It is not directly comparable with these in-process numbers, and nothing here shows that this disk's tail has shrunk.

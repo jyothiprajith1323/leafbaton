@@ -68,7 +68,8 @@ def prepare(agent, base):
 
 def steps(agent, folder):
     home, project = folder / "home", folder / "projects/verify-demo"
-    unset = " ".join(f"-u {name}" for name in ("CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME"))
+    unset = " ".join(f"-u {name}" for name in ("CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME",
+                                             "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "OPENAI_API_KEY", "OPENAI_BASE_URL"))
     start = f'cd "{project}" && env {unset} HOME="{home}" {BINARIES[agent]}'
     extra = {"codex": "   Then run /hooks, approve the Leafbaton hooks, and quit.\n",
              "claude": "   Sign in if asked, then quit.\n",

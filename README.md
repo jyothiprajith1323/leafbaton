@@ -71,7 +71,7 @@ Platforms: developed on Linux (WSL2). The test suite passes in CI on Linux, macO
 
 ## Performance
 
-On a 2-core laptop with a hard disk and 10,000 notes: session-start hook 108 ms, context 7 ms, search 143 ms (first index 3.2 s), checkpoint 182 ms median (worst 1.9 s), 32 MB memory. [Method and full results](https://github.com/jyothiprajith1323/leafbaton/blob/main/benchmarks/README.md).
+On a 2-core laptop with a hard disk and 10,000 notes: session-start hook 108 ms, context 7 ms, search 143 ms (first index 3.2 s), checkpoint p50 380 ms and p99 1.05 s (in-process, [method](https://github.com/jyothiprajith1323/leafbaton/blob/main/benchmarks/README.md); an earlier run measured a 182 ms median), 32 MB memory. [Method and full results](https://github.com/jyothiprajith1323/leafbaton/blob/main/benchmarks/README.md).
 
 ## Documentation
 
