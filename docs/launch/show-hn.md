@@ -1,0 +1,13 @@
+# Show HN (draft)
+
+**Title:** Show HN: Leafbaton – local Markdown memory that coding agents hand to each other
+
+I switch between coding agents and got tired of re-explaining my projects. Leafbaton is a small MCP server that keeps one state per project (what was done, how it was verified, what is blocked, what is next) as Markdown on your disk, and gives it to the next agent through lifecycle hooks or a tool call.
+
+No dependencies, no daemon, no telemetry, no model calls. MIT.
+
+It is early. I have run the integration with the real Claude Code and Codex binaries against a scripted model; Codex hooks and Antigravity are not verified yet. Basic Memory already does Markdown memory for agents and does more; this is a narrower take centred on handoffs and conflict safety.
+
+https://github.com/jyothiprajith1323/leafbaton
+
+I would like to hear where the handoff model breaks for you.
