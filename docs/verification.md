@@ -1,0 +1,15 @@
+# Verification log (0.1.0a1, 2026-12-20)
+
+| Check | Result | How to repeat |
+| --- | --- | --- |
+| Test suite, Linux, macOS, Windows × Python 3.10, 3.14 | pass in CI | Actions → CI |
+| Official MCP Python SDK client | pass | `tests/test_sdk_compat.py` |
+| Claude Code 2.1.353, scripted model, Linux | 11/11 | `python3 tests/real_clients.py claude` |
+| Codex CLI 0.177.4, MCP only, scripted model, Linux | 6/6 | `python3 tests/real_clients.py codex` |
+| Install from GitHub in a clean `python:3.10-slim` container: setup, hook run, doctor, uninstall | pass (no `claude` or `codex` binaries present) | manual |
+| Release assets against `SHA256SUMS` | 4/4 match | `sha256sum -c SHA256SUMS` |
+| Lighthouse 13.9.1, live site, GitHub runner | mobile and desktop 100 in every category | Actions → Lighthouse |
+| Benchmarks, 100 to 10,000 notes | see [benchmarks](../benchmarks/README.md) | `python3 benchmarks/run.py` |
+| Pre-publication review of files and history for private data and unsupported claims | no blocking leaks; findings fixed before publication | by a separate AI agent; not a professional security audit |
+
+Not verified: Codex hooks, Antigravity, Gemini CLI, OpenCode, Cursor, VS Code, Claude Desktop, and any real model's behaviour.
