@@ -53,14 +53,18 @@ def process(pid):
 
 
 def client_process(name, pid=None):
-    """(pid, start) of the interactive client with this executable name above us, else None."""
+    """(pid, start) of the nearest client with this executable name above us, else None.
+
+    Never look past it: a client started by another agent must not be tied to that outer agent's process.
+    A Codex without a terminal is its long-lived background server, which says nothing about a session.
+    """
     pid = pid or os.getppid()
     for _ in range(8):
         info = process(pid)
         if not info:
             return None
-        if info["name"] == name and info["tty"]:
-            return pid, info["start"]
+        if info["name"] == name:
+            return None if name == "codex" and not info["tty"] else (pid, info["start"])
         pid = info["ppid"]
     return None
 

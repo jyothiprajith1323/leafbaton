@@ -1,9 +1,10 @@
 import json
 import unittest
+from unittest import mock
 
 from helpers import FAKE_TOKEN, Sandbox
 
-from leafbaton import projects, sessions
+from leafbaton import projects, sessions, system
 
 
 class Lifecycle(Sandbox):
@@ -96,6 +97,19 @@ class Lifecycle(Sandbox):
                                 env=self.env, capture_output=True, text=True, timeout=30)
         self.assertNotIn("hijacked", result.stdout + result.stderr)
         self.assertIn("alpha", result.stdout)
+
+
+class ClientProcess(unittest.TestCase):
+    def chain(self, name, *ttys):
+        """A process tree: our parent is pid 1, its parent pid 2, ... all named `name`."""
+        return {pid: {"ppid": pid + 1, "tty": tty, "start": str(pid), "name": name} for pid, tty in enumerate(ttys, 1)}
+
+    def test_never_attaches_to_an_outer_client(self):
+        for name, ttys, expected in (("claude", (0, 34816), (1, "1")),  # headless run inside an interactive one
+                                     ("claude", (34816,), (1, "1")),
+                                     ("codex", (0, 34816), None)):      # background server
+            with mock.patch.object(system, "process", self.chain(name, *ttys).get):
+                self.assertEqual(system.client_process(name, 1), expected, (name, ttys))
 
 
 class Handoff(Sandbox):
