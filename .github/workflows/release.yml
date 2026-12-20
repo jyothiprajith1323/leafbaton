@@ -21,7 +21,7 @@ jobs:
         run: |
           export SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)
           uv build
-          uvx twine@6.2.0 check --strict dist/*
+          uvx twine@7.0.0 check --strict dist/*
       - name: The built wheel installs and answers
         run: |
           echo '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
