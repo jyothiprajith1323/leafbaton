@@ -73,6 +73,7 @@ class Edit:
         self.before = read_text(self.path) if self.path.is_file() else None
         self.after = self.before
         self.entries = []
+        self.via_claude = False  # let Claude Code change its own state file, which it rewrites while running
 
     def json(self):
         if not (self.after or "").strip():
@@ -207,17 +208,26 @@ def remove_entries(edit, entries):
 
 
 # ── adapters: which files each client reads ──
+def claude_dirs():
+    """(folder of .claude.json, folder of settings.json), following CLAUDE_CONFIG_DIR."""
+    custom = os.environ.get("CLAUDE_CONFIG_DIR")
+    return (Path(custom), Path(custom)) if custom else (home(), home() / ".claude")
+
+
 def _claude(edit):
     exe, args = server_args()
-    edit(home() / ".claude.json").add_server("mcpServers", {"type": "stdio", "command": exe, "args": args})
-    settings = edit(home() / ".claude/settings.json")
+    state_dir, directory = claude_dirs()
+    state = edit(state_dir / ".claude.json")
+    state.via_claude = True
+    state.add_server("mcpServers", {"type": "stdio", "command": exe, "args": args, "env": {}})
+    settings = edit(directory / "settings.json")
     for event, matcher, timeout in (("SessionStart", None, 15), ("UserPromptSubmit", None, 10), ("Stop", None, 15),
                                     ("StopFailure", None, 15), ("PreCompact", None, 15), ("SessionEnd", None, 15),
                                     ("PostToolUse", "Edit|Write|MultiEdit|NotebookEdit|Bash", 10),
                                     ("PostToolUseFailure", "Bash", 10)):
         entry = {"hooks": [{"type": "command", "command": hook_command("claude"), "timeout": timeout}]}
         settings.add_hook(event, {"matcher": matcher, **entry} if matcher else entry)
-    edit(home() / ".claude/CLAUDE.md").add_block(INSTRUCTIONS)
+    edit(directory / "CLAUDE.md").add_block(INSTRUCTIONS)
 
 
 def _codex(edit):
@@ -307,6 +317,30 @@ def manifest_path(config):
     return config.state / "install.json"
 
 
+def _claude_cli(edit):
+    """Returns False when there is no `claude` command, so the file is edited directly."""
+    claude = shutil.which("claude")
+    if not claude:
+        return False
+    def entry(text):
+        return json.loads(text or "{}").get("mcpServers", {}).get(NAME)
+
+    wanted = entry(edit.after)
+    if wanted == entry(edit.before):
+        return True  # nothing of ours changes, so the file is not ours to rewrite
+    if wanted:
+        parts = ["mcp", "add", "-s", "user", "--transport", "stdio", NAME, "--", wanted["command"], *wanted["args"]]
+    else:
+        parts = ["mcp", "remove", "-s", "user", NAME]
+    try:
+        run = subprocess.run([claude, *parts], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
+    except subprocess.TimeoutExpired:
+        raise Refused(f"`claude {' '.join(parts[:2])}` timed out") from None
+    if run.returncode:
+        raise Refused(f"`claude mcp` failed: {(run.stderr or run.stdout).strip()[:300]}")
+    return True
+
+
 def _write(config, edits, stamp):
     saved = config.state / "setup-backups" / stamp
     for edit in edits:
@@ -314,6 +348,8 @@ def _write(config, edits, stamp):
             continue
         if edit.before is not None:
             atomic(saved / re.sub(r"[^A-Za-z0-9.]+", "_", str(edit.path)).strip("_"), edit.before, 0o600)
+        if edit.via_claude and _claude_cli(edit):
+            continue
         current = read_text(edit.path) if edit.path.is_file() else None
         if current != edit.before:
             raise Refused(f"{edit.path} changed while installing; run setup again")
@@ -330,7 +366,8 @@ def apply(config, agent, edits=None):
         manifest = load_json(manifest_path(config), {})
         record = manifest.get(agent, {})
         for edit in edits:
-            old = record.get(str(edit.path), {"created": edit.before is None, "entries": []})
+            old = record.get(str(edit.path), {"created": edit.before is None and not edit.via_claude, "entries": []})
+            old["via_claude"] = edit.via_claude
             old["entries"] += [e for e in edit.entries if e not in old["entries"]]
             record[str(edit.path)] = old
         saved = _write(config, edits, datetime.now().strftime("%Y%m%d-%H%M%S"))
@@ -348,6 +385,7 @@ def uninstall(config, agent, dry_run=False):
         edits, kept = [], []
         for path, item in record.items():
             edit = Edit(path)
+            edit.via_claude = item.get("via_claude", False)
             kept += [f"{path}: {e['kind']} was changed after setup and is left in place"
                      for e in remove_entries(edit, item["entries"])]
             if item["created"] and edit.after is not None and edit.after.strip() in ("", "{}"):
@@ -358,6 +396,33 @@ def uninstall(config, agent, dry_run=False):
             del manifest[agent]
             atomic(manifest_path(config), json.dumps(manifest, indent=1))
     return edits, kept
+
+
+def missing(path, entries):
+    """Recorded entries that are no longer in the file."""
+    edit = Edit(path)
+    if edit.before is None:
+        return list(entries)
+    gone = []
+    for entry in entries:
+        kind, value = entry["kind"], entry["value"]
+        try:
+            if kind == "server":
+                table = edit.json()
+                for part in entry["key"].split("."):
+                    table = table.get(part, {})
+                found = table.get(NAME) == value
+            elif kind == "hook":
+                found = value in edit.json().get(entry["key"], {}).get(entry["event"], [])
+            elif kind == "named":
+                found = edit.json().get(entry["name"]) == value
+            else:
+                found = value in edit.before
+        except Refused:
+            found = False
+        if not found:
+            gone.append(entry)
+    return gone
 
 
 def check_server(timeout=20):

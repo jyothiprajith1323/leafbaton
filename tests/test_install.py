@@ -10,8 +10,10 @@ AGENTS = ["claude", "codex", "antigravity", "gemini", "opencode", "cursor", "vsc
 
 class Install(Sandbox):
     def snapshot(self):
-        return {p.relative_to(self.home).as_posix(): p.read_text(encoding="utf-8")
-                for p in self.home.rglob("*") if p.is_file()}
+        """Every file in the throwaway home, except what the `claude` command keeps for itself."""
+        found = {p.relative_to(self.home).as_posix(): p for p in self.home.rglob("*") if p.is_file()}
+        ours = lambda name: not name.startswith((".claude/backups/", ".claude/debug/", ".cache/", ".local/"))
+        return {name: p.read_text(encoding="utf-8") for name, p in found.items() if ours(name)}
 
     def seed(self):
         files = {".claude.json": {"numStartups": 3, "mcpServers": {"other": {"command": "x"}}},
@@ -51,12 +53,24 @@ class Install(Sandbox):
         restored = self.snapshot()
         self.assertEqual(set(restored), set(before))
         for name in before:
-            if name.endswith(".json"):
+            if name == ".claude.json":  # `claude mcp` adds bookkeeping keys of its own
+                restored_data, original = json.loads(restored[name]), json.loads(before[name])
+                self.assertEqual(restored_data["mcpServers"], original["mcpServers"])
+                self.assertEqual(restored_data["numStartups"], original["numStartups"])
+            elif name.endswith(".json"):
                 self.assertEqual(json.loads(restored[name]), json.loads(before[name]), name)
             else:
                 self.assertEqual(restored[name], before[name], name)
         self.cli("setup", "--yes", *flags)  # reinstall
         self.assertEqual(self.snapshot().keys(), after.keys())
+
+    def test_doctor_notices_a_removed_entry(self):
+        self.cli("setup", "--yes", "--agent", "claude")
+        self.assertIn("configured by setup    yes", self.cli("doctor").stdout)
+        (self.home / ".claude.json").write_text("{}")
+        out = self.cli("doctor", check=False)
+        self.assertEqual(out.returncode, 1)
+        self.assertIn("INCOMPLETE", out.stdout)
 
     def test_uninstall_keeps_entries_the_user_changed(self):
         self.cli("setup", "--yes", "--agent", "claude")

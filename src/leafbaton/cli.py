@@ -227,13 +227,15 @@ def doctor(settings):
         agent = sessions.canonical(name)
         runtime = settings.state / "runtime" / f"{agent}.json"
         seen = json.loads(runtime.read_text()) if runtime.exists() else {}
-        present = True
-        for path, item in installed.get(name, {}).items():
-            edit = installer.Edit(path)
-            values = [e for e in item["entries"]]
-            present &= edit.before is not None and bool(values)
+        gone = [f"{path}: {e['kind']} {e.get('event', '')}".rstrip()
+                for path, item in installed.get(name, {}).items()
+                for e in installer.missing(path, item["entries"])]
         last = lambda key: f"{seen[key]['at'][:19]} ({seen[key]['what']})" if key in seen else "none observed"
-        print(f"{label}\n  configured by setup    {'yes' if name in installed and present else 'no'}")
+        state = "no" if name not in installed else "INCOMPLETE: run setup again" if gone else "yes"
+        ok &= not gone
+        print(f"{label}\n  configured by setup    {state}")
+        for line in gone:
+            print(f"    missing: {line}")
         print(f"  integration            {'lifecycle hooks and MCP' if automatic else 'MCP and instructions'}")
         print(f"  last MCP call          {last('mcp_ok')}")
         if automatic:

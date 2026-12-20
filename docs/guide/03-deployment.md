@@ -43,11 +43,11 @@ Install inside the distribution where your agents run. Keep the vault on the Lin
 
 ## Docker
 
-Docker is useful for trying Leafbaton in isolation. Because agents start the MCP server as a local process, running only the server in a container is rarely what you want.
+Docker is useful for trying Leafbaton in isolation. The image runs as an unprivileged user; a named volume, as below, keeps its data writable. Because agents start the MCP server as a local process, running only the server in a container is rarely what you want.
 
 ```bash
 docker build -t leafbaton -f examples/Dockerfile .
-docker run -i --rm -v "$PWD/vault:/data/vault" -v "$PWD/projects:/data/projects" leafbaton mcp
+docker run -i --rm -v leafbaton-data:/data leafbaton mcp
 ```
 
 ## Several machines

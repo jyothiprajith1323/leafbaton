@@ -24,7 +24,8 @@ class Sandbox(unittest.TestCase):
                     "APPDATA": str(self.home / "AppData"), "LOCALAPPDATA": str(self.home / "Local"),
                     "LEAFBATON_CONFIG_DIR": str(self.tmp / "config"), "XDG_STATE_HOME": str(self.tmp / "xdg"),
                     "PYTHONPATH": str(SRC), "PYTHONIOENCODING": "utf-8"}
-        self.env.pop("CODEX_HOME", None)
+        for name in ("CODEX_HOME", "CLAUDE_CONFIG_DIR", "COPILOT_HOME"):
+            self.env.pop(name, None)
         self.env.pop("XDG_CONFIG_HOME", None)
         previous = dict(os.environ)
         os.environ.clear()
