@@ -22,11 +22,11 @@ def _strings(description):
     return {"type": "array", "items": {"type": "string"}, "description": description}
 
 
-def _tool(name, description, properties, required=(), read_only=False):
+def _tool(name, description, properties, required=(), read_only=False, destructive=False):
     return {"name": name, "description": description,
             "inputSchema": {"type": "object", "properties": properties, "required": list(required),
                             "additionalProperties": False},
-            "annotations": {"readOnlyHint": read_only, "destructiveHint": False, "openWorldHint": False}}
+            "annotations": {"readOnlyHint": read_only, "destructiveHint": destructive, "openWorldHint": False}}
 
 
 TOOLS = [
@@ -53,11 +53,11 @@ TOOLS = [
     _tool("write_note", "Create or append to a note, or replace it given the revision you read.",
           {"project": _project, "note": _note, "content": {"type": "string"},
            "mode": {"type": "string", "enum": ["create", "append", "replace"]},
-           "base_revision": {"type": "string"}}, ["project", "note", "content"]),
+           "base_revision": {"type": "string"}}, ["project", "note", "content"], destructive=True),
     _tool("update_section", "Replace the text under one heading, leaving other sections alone. base_revision "
           "is that section's revision from read_note.",
           {"project": _project, "note": _note, "heading": {"type": "string"}, "content": {"type": "string"},
-           "base_revision": {"type": "string"}}, ["project", "note", "heading", "content", "base_revision"]),
+           "base_revision": {"type": "string"}}, ["project", "note", "heading", "content", "base_revision"], destructive=True),
 ]
 WRITERS = {"save_checkpoint", "write_note", "update_section"}
 

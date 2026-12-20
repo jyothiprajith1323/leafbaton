@@ -38,20 +38,31 @@ def _snippet(text, terms):
 
 def _index(config):
     database = sqlite3.connect(config.state / "search.db", timeout=20)
-    database.execute("CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, mtime INTEGER, size INTEGER)")
+    database.execute("CREATE TABLE IF NOT EXISTS files(id INTEGER PRIMARY KEY, path TEXT UNIQUE, "
+                     "mtime INTEGER, size INTEGER)")
     database.execute("CREATE VIRTUAL TABLE IF NOT EXISTS notes USING fts5(path UNINDEXED, body)")
-    known = {p: (m, s) for p, m, s in database.execute("SELECT path, mtime, size FROM files")}
+    known = {p: (i, m, s) for i, p, m, s in database.execute("SELECT id, path, mtime, size FROM files")}
     root = config.vault / "Projects"
     seen = set()
     for path, mtime, size in _notes(root):
+        if size > MAX_NOTE:
+            continue
         seen.add(path)
-        if known.get(path) != (mtime, size) and size <= MAX_NOTE:
-            database.execute("DELETE FROM notes WHERE path = ?", (path,))
-            database.execute("INSERT INTO notes(path, body) VALUES (?, ?)", (path, read_text(root / path)))
-            database.execute("INSERT OR REPLACE INTO files VALUES (?, ?, ?)", (path, mtime, size))
+        row = known.get(path)
+        if row and row[1:] == (mtime, size):
+            continue
+        # A note keeps one row id in both tables: deleting by path would scan the whole index.
+        if row:
+            database.execute("DELETE FROM notes WHERE rowid = ?", row[:1])
+            database.execute("UPDATE files SET mtime = ?, size = ? WHERE id = ?", (mtime, size, row[0]))
+            number = row[0]
+        else:
+            number = database.execute("INSERT INTO files(path, mtime, size) VALUES (?, ?, ?)",
+                                      (path, mtime, size)).lastrowid
+        database.execute("INSERT INTO notes(rowid, path, body) VALUES (?, ?, ?)", (number, path, read_text(root / path)))
     for gone in set(known) - seen:
-        database.execute("DELETE FROM notes WHERE path = ?", (gone,))
-        database.execute("DELETE FROM files WHERE path = ?", (gone,))
+        database.execute("DELETE FROM notes WHERE rowid = ?", known[gone][:1])
+        database.execute("DELETE FROM files WHERE id = ?", known[gone][:1])
     database.commit()
     return database
 

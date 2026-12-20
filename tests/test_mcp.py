@@ -34,6 +34,8 @@ class Stdio(Sandbox):
         self.assertEqual(replies[0]["result"]["protocolVersion"], "2025-11-25")
         tools = replies[1]["result"]["tools"]
         self.assertEqual(len(tools), 9)
+        hints = {t["name"]: t["annotations"] for t in tools}
+        self.assertEqual({n for n, a in hints.items() if a["destructiveHint"]}, {"write_note", "update_section"})
         self.assertLess(len(json.dumps(tools)), 6000, "tool list must stay cheap for the model's context")
         self.assertEqual(replies[2]["result"]["resources"][0]["uri"], "leafbaton://project/alpha/state")
         self.assertIn("current state", replies[3]["result"]["contents"][0]["text"])
