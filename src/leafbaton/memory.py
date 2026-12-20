@@ -122,7 +122,7 @@ def apply(config, queued):
                 record.update(checkpoint_at=item["at"], declared=checkpoint.get("status"))
                 record.setdefault("checkpoint", {}).update(checkpoint)
             record["last_at"] = item["at"]
-            atomic(path, json.dumps(record, indent=1))
+            atomic(path, json.dumps(record, indent=1), durable=False)
             render.render_session(config, project, record)
             render.render_project(config, project)
         queued.unlink(missing_ok=True)

@@ -20,7 +20,7 @@ def note_runtime(config, agent, **what):
         data = load_json(path, {})
         for key, value in what.items():
             data[key] = {"at": memory.now().isoformat(timespec="seconds"), "what": str(value)[:80]}
-        atomic(path, json.dumps(data))
+        atomic(path, json.dumps(data), durable=False)
 
 
 def handle(config, agent, event, data, cwd, sid):

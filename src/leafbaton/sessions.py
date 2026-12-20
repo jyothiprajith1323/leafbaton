@@ -208,4 +208,5 @@ def commit(work: Path | None):
 
 
 def save(config, record):
-    atomic(record_path(config, record["agent"], record["sid"], record["project_id"]), json.dumps(record, indent=1))
+    atomic(record_path(config, record["agent"], record["sid"], record["project_id"]), json.dumps(record, indent=1),
+           durable=False)

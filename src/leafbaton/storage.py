@@ -11,7 +11,8 @@ END = "<!-- leafbaton:end (text below this line is yours and is kept) -->"
 NOTE_LIMIT = 200_000
 
 
-def atomic(path, text, mode=None):
+def atomic(path, text, mode=None, durable=True):
+    """Replace a file whole or not at all. durable=False skips the flush, for views we can rebuild."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     if mode is None:
@@ -20,8 +21,9 @@ def atomic(path, text, mode=None):
     descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
     with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as handle:
         handle.write(text)
-        handle.flush()
-        os.fsync(handle.fileno())
+        if durable:
+            handle.flush()
+            os.fsync(handle.fileno())
     os.replace(temporary, path)
 
 
@@ -84,16 +86,16 @@ def write_generated(config, path, body, tail="\n## Notes\n\n", volatile=None):
                     note = (f"> `{path.name}` was edited by hand above its marker, so it was not "
                             f"overwritten.\n\n{block}\n")
                     if not side.exists() or not same(read_text(side), note):
-                        atomic(side, note, 0o644)
+                        atomic(side, note, 0o644, durable=False)
                     return False
                 keep = "\n" + rest.lstrip("\n") if rest.lstrip("\n") else ""
                 if key in hashes and current == hashes[key] and same(head + marker, block):
                     return True
                 if read_text(path) != before:
                     continue  # edited while we were preparing
-            atomic(path, block + "\n" + keep, 0o644)
+            atomic(path, block + "\n" + keep, 0o644, durable=False)
             hashes[key] = digest
-            atomic(ledger, json.dumps(hashes, indent=1))
+            atomic(ledger, json.dumps(hashes, indent=1), durable=False)
             return True
     return False
 
