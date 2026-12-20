@@ -27,7 +27,7 @@ On Ubuntu:
 ```bash
 sudo apt-get update && sudo apt-get install -y git
 curl -LsSf https://astral.sh/uv/install.sh | sh      # read the script first if you prefer
-uv tool install git+https://github.com/jyothiprajith1323/leafbaton
+uv tool install leafbaton==0.1.0a2
 leafbaton setup --yes --vault ~/leafbaton-vault --root ~/projects --agent claude
 ```
 

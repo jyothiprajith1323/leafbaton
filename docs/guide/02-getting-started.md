@@ -2,15 +2,26 @@
 
 ## Installation
 
-Requirements: Python 3.10 or newer and [uv](https://docs.astral.sh/uv/) or pipx. Git is optional but recommended. No administrator access. No other Python packages.
+Install from [PyPI](https://pypi.org/project/leafbaton/) with Python 3.10 or newer and [uv](https://docs.astral.sh/uv/) or [pipx](https://pipx.pypa.io/stable/). Leafbaton has no runtime dependencies. Git is optional for the PyPI install.
 
 ```bash
-uv tool install git+https://github.com/jyothiprajith1323/leafbaton
+uv tool install leafbaton==0.1.0a2
 # or
-pipx install git+https://github.com/jyothiprajith1323/leafbaton
+pipx install leafbaton==0.1.0a2
 ```
 
-Leafbaton is not on PyPI yet, so `pip install leafbaton` will not work. Do not run setup through `uvx`: agents need a permanent installation.
+With a persistent virtual environment active, you can use `pip install leafbaton==0.1.0a2`.
+To check the version without installing a persistent command, run `uvx leafbaton@0.1.0a2 --version`.
+Run `leafbaton setup` from a persistent installation so agent configurations can keep using that executable.
+
+Unpinned `pip`, `pipx`, `uv tool install`, and `uvx` resolved 0.1.0a2 when it was the only PyPI release.
+Use the exact version above when you want this alpha, including after stable releases become available.
+
+To install the same release from Git:
+
+```bash
+uv tool install git+https://github.com/jyothiprajith1323/leafbaton@v0.1.0a2
+```
 
 ## Five-minute quickstart
 

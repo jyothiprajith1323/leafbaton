@@ -1,6 +1,6 @@
 # PyPI and MCP Registry: publication procedure
 
-Nothing here has been published. `server.json` passes `mcp-publisher validate` (v1.8.41).
+Version 0.1.0a2 was published to [PyPI](https://pypi.org/project/leafbaton/) and the [official MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.jyothiprajith1323%2Fleafbaton/versions/0.1.0a2).
 
 ## One-time setup (maintainer)
 
@@ -63,7 +63,7 @@ curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.
 ```
 
 Download the GitHub release assets into one directory and run `sha256sum --strict -c SHA256SUMS`.
-The registry query must list the server with version `0.1.0a2` and package `leafbaton`. Then change the install instructions in the README, the manual and the website to use the PyPI name.
+The registry query must list the server with version `0.1.0a2` and package `leafbaton`.
 
 ## If the registry job fails
 

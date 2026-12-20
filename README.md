@@ -3,13 +3,16 @@
 **Your agents change. Your project memory stays.**
 Shared, local-first project memory for AI coding agents.
 
+[![PyPI](https://img.shields.io/pypi/v/leafbaton?label=PyPI)](https://pypi.org/project/leafbaton/)
+[![License: MIT](https://img.shields.io/pypi/l/leafbaton?label=license)](https://github.com/jyothiprajith1323/leafbaton/blob/main/LICENSE)
+
 <!-- mcp-name: io.github.jyothiprajith1323/leafbaton -->
 
 Leafbaton is a local-first MCP server that gives AI coding agents persistent, shared project memory through Markdown and Obsidian-compatible vaults. It allows developers to switch between different coding agents without repeatedly explaining their projects.
 
 > **Early alpha.** See [what has and has not been verified](https://github.com/jyothiprajith1323/leafbaton#status).
 
-[Website](https://jyothiprajith1323.github.io/leafbaton/) · [Manual](https://github.com/jyothiprajith1323/leafbaton/blob/main/docs/guide/01-introduction.md) · [Security](https://github.com/jyothiprajith1323/leafbaton/blob/main/SECURITY.md) · [Changelog](https://github.com/jyothiprajith1323/leafbaton/blob/main/CHANGELOG.md)
+[Website](https://jyothiprajith1323.github.io/leafbaton/) · [Manual](https://github.com/jyothiprajith1323/leafbaton/blob/main/docs/guide/01-introduction.md) · [MCP Registry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.jyothiprajith1323%2Fleafbaton/versions/0.1.0a2) · [Security](https://github.com/jyothiprajith1323/leafbaton/blob/main/SECURITY.md) · [Changelog](https://github.com/jyothiprajith1323/leafbaton/blob/main/CHANGELOG.md)
 
 [![Claude Code saves a checkpoint; Codex receives it before its first tool call](https://raw.githubusercontent.com/jyothiprajith1323/leafbaton/main/docs/media/demo-preview.gif)](https://jyothiprajith1323.github.io/leafbaton/#video)
 
@@ -23,13 +26,16 @@ Leafbaton keeps that as one state per project, in Markdown on your disk. An agen
 
 ## Install
 
-Needs Python 3.10+ and [uv](https://docs.astral.sh/uv/) (or pipx: `pipx install git+https://github.com/jyothiprajith1323/leafbaton`).
+Install the 0.1.0a2 alpha from [PyPI](https://pypi.org/project/leafbaton/) with Python 3.10+ and [uv](https://docs.astral.sh/uv/) or [pipx](https://pipx.pypa.io/stable/).
 
 ```bash
-uv tool install git+https://github.com/jyothiprajith1323/leafbaton
+uv tool install leafbaton==0.1.0a2
+# or: pipx install leafbaton==0.1.0a2
 leafbaton setup --dry-run --agent claude   # preview every change
 leafbaton setup                            # interactive: vault, project folder, agents
 ```
+
+To install the same release from Git, run `uv tool install git+https://github.com/jyothiprajith1323/leafbaton@v0.1.0a2`.
 
 ## Check that it works
 
