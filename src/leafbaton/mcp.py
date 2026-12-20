@@ -214,16 +214,18 @@ class Server:
             elif method == "resources/read":
                 from urllib.parse import unquote
 
+                self.configured()
                 uri = str(params.get("uri", ""))
                 if not (uri.startswith("leafbaton://project/") and uri.endswith("/state")):
                     raise ValueError("unknown resource")
                 project = self.project({"project": unquote(uri[len("leafbaton://project/"):-len("/state")])})
                 text = storage.read_text(project.folder / "State.md")[:storage.NOTE_LIMIT]
                 reply["result"] = {"contents": [{"uri": uri, "mimeType": "text/markdown", "text": text}]}
+                self.note_runtime("resources/read")
             elif method == "tools/call":
                 try:
                     result = self.call(params.get("name"), params.get("arguments") or {})
-                    self.note_runtime(params)
+                    self.note_runtime(params["name"], (params.get("arguments") or {}).get("agent"))
                     reply["result"] = {"content": [{"type": "text", "text": json.dumps(result, ensure_ascii=False)}],
                                        "structuredContent": result, "isError": False}
                 except (ValueError, OSError, RuntimeError) as error:
@@ -235,12 +237,20 @@ class Server:
             reply["error"] = {"code": -32602, "message": type(error).__name__}
         return reply
 
-    def note_runtime(self, params):
-        from .hooks import note_runtime
+    def note_runtime(self, name, agent=None):
+        from .hooks import note_runtime, note_verification
 
-        agent = (params.get("arguments") or {}).get("agent")
-        if agent and not self.config.read_only:
-            note_runtime(self.config, sessions.canonical(agent), mcp_ok=params.get("name"))
+        if self.config.read_only:
+            return
+        try:
+            note_verification(self.config, name if name == "resources/read" else f"mcp:{name}")
+            # Only known client labels belong in diagnostic filenames.
+            label = sessions.canonical(agent)
+            if label not in {"claude", "codex", "agy", "gemini", "cursor", "opencode", "vscode", "claude-desktop"}:
+                label = None
+            note_runtime(self.config, label, mcp_ok=name)
+        except OSError:  # Runtime diagnostics must not turn a successful tool into an error.
+            pass
 
 
 def serve(config, read_only=False, only=None, stdin=None, stdout=None):

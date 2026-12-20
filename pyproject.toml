@@ -39,7 +39,7 @@ path = "src/leafbaton/__init__.py"
 packages = ["src/leafbaton"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "docs", "skills", "examples", "benchmarks", "README.md", "LICENSE", "CHANGELOG.md", "SECURITY.md", "PRIVACY.md"]
+include = ["src", "tests", "scripts/live_verify.py", "docs", "skills", "examples", "benchmarks", "README.md", "LICENSE", "CHANGELOG.md", "SECURITY.md", "PRIVACY.md"]
 exclude = ["docs/media"]
 
 [tool.ruff]

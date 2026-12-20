@@ -15,6 +15,14 @@
 | Lighthouse 13.9.1, live 0.1.0a1 site, one run | mobile performance 96, desktop 100 | same, on `main` |
 | Real models | none recorded | `python3 scripts/live_verify.py prepare AGENT` |
 
+### Interpreting the interactive verifier
+
+Use the printed `scripts/live_verify.py launch` command for sign-in, hook approval and the test session. Each launch uses the
+prepared home and a fresh synthetic phrase. The report distinguishes SessionStart, context generation, hook output and
+observable MCP or client-tool activity. A matching phrase is inconclusive because hook output does not establish delivery
+to the model and some retrieval paths are invisible to Leafbaton. The verifier records a digest and event flags. The test
+note and temporary client history can contain the phrase. Follow the printed logout and cleanup steps when finished.
+
 Still not verified: Antigravity, Gemini CLI, OpenCode, Cursor, VS Code, Claude Desktop.
 
 ## 0.1.0a1 (2026-12-20)

@@ -44,10 +44,13 @@ jobs:
       contents: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: dist, path: dist }
+        with: { name: dist, path: release }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: extra, path: extra }
-      - run: gh release create "$GITHUB_REF_NAME" dist/* extra/* --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --generate-notes
+        with: { name: extra, path: release }
+      - name: Verify checksums before creating the GitHub release
+        working-directory: release
+        run: sha256sum --strict -c SHA256SUMS
+      - run: gh release create "$GITHUB_REF_NAME" release/* --repo "$GITHUB_REPOSITORY" --verify-tag --prerelease --generate-notes
         env: { GH_TOKEN: "${{ github.token }}" }
 
   pypi:

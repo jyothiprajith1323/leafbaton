@@ -1,5 +1,7 @@
 """Lifecycle adapters. They make no model calls, never block an agent and always exit 0."""
 import json
+import os
+import re
 import sys
 
 from . import config as configuration
@@ -15,11 +17,28 @@ EVENTS = {"BeforeAgent": "UserPromptSubmit", "AfterAgent": "Stop", "AfterTool": 
 
 def note_runtime(config, agent, **what):
     """Observed execution, kept apart from configuration."""
-    path = config.state / "runtime" / f"{sessions.canonical(agent)}.json"
+    path = config.state / "runtime" / (f"{sessions.canonical(agent)}.json" if agent else "mcp.json")
     with config.lock("runtime"):
         data = load_json(path, {})
         for key, value in what.items():
             data[key] = {"at": memory.now().isoformat(timespec="seconds"), "what": str(value)[:80]}
+        atomic(path, json.dumps(data), durable=False)
+
+
+def verification_run():
+    run_id = os.environ.get("LEAFBATON_VERIFY_RUN", "")
+    return run_id if re.fullmatch(r"[0-9a-f]{32}", run_id) else None
+
+
+def note_verification(config, *events):
+    """Record only named observations for the launch that supplied this run ID."""
+    run_id = verification_run()
+    if not run_id or config.read_only:
+        return
+    path = config.state / "runtime" / f"verify-{run_id}.json"
+    with config.lock("runtime"):
+        data = load_json(path, {})
+        data.update(dict.fromkeys(events, True))
         atomic(path, json.dumps(data), durable=False)
 
 
@@ -103,6 +122,7 @@ def run(agent, event=None, stdin=None, stdout=None):
     stdin, stdout = stdin or sys.stdin, stdout or sys.stdout
     raw = stdin.read(4_000_000)
     reply = settings = None
+    generated = False
     try:
         settings = configuration.load()
         if settings.disabled or settings.read_only:
@@ -115,9 +135,19 @@ def run(agent, event=None, stdin=None, stdout=None):
         cwd = data.get("cwd") or roots[0]
         sid = str(data.get("session_id") or data.get("conversationId") or data.get("conversation_id") or "unknown")
         if cwd:
+            kind = EVENTS.get(event, event)
+            if kind in ("PostToolUse", "PostToolUseFailure") and verification_run():
+                if projects.resolve(settings, cwd):
+                    note_verification(settings, "client_tool_observed")
+                return 0
             reply = handle(settings, agent, event, data, cwd, sid)
-            if EVENTS.get(event, event) != "PostToolUse" and projects.resolve(settings, cwd):
-                note_runtime(settings, agent, hook_ok=event)
+            if kind != "PostToolUse" and projects.resolve(settings, cwd):
+                note_runtime(settings, agent, hook_ok=kind)
+                if kind == "SessionStart":
+                    note_verification(settings, "startup_hook_ran")
+                if reply:
+                    generated = True
+                    note_verification(settings, "context_generated")
     except configuration.NotConfigured:
         pass
     except Exception as error:  # a hook must never get in an agent's way
@@ -130,5 +160,10 @@ def run(agent, event=None, stdin=None, stdout=None):
     finally:
         out = reply_format(agent, event, reply)
         if out:
-            print(out, file=stdout)
+            try:
+                print(out, file=stdout, flush=True)
+                if generated:
+                    note_verification(settings, "context_emitted")
+            except OSError:
+                pass
     return 0

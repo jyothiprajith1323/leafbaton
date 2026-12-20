@@ -7,6 +7,7 @@
 
 A random phrase is stored only in the test vault. Nothing here touches your own agent configuration:
 the agent runs with a throwaway HOME, so you sign in there. Using the model counts against your plan.
+Hook output and a matching answer alone cannot establish how the model obtained the phrase.
 This is separate from tests/real_clients.py, which uses a scripted stand-in for the model.
 """
 import argparse
@@ -15,10 +16,12 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
+import uuid
 from datetime import datetime
 from pathlib import Path
 
@@ -30,12 +33,16 @@ QUESTION = ("What is the verification phrase in your shared project memory? Answ
             "when this session started. Do not read files or call tools. If you have no phrase, say so.")
 
 
-def environment(home):
-    """The caller's environment minus everything that could point an agent at real configuration."""
-    drop = ("CLAUDE", "CODEX", "ANTHROPIC", "OPENAI", "LEAFBATON", "XDG_", "COPILOT", "GEMINI")
-    env = {k: v for k, v in os.environ.items() if not k.startswith(drop)}
-    windows = {"USERPROFILE": home, "APPDATA": home / "AppData/Roaming", "LOCALAPPDATA": home / "AppData/Local"}
-    return {**env, "HOME": str(home), **{k: str(v) for k, v in windows.items()}, "PYTHONPATH": str(SRC)}
+def environment(home, agent):
+    """Allow only executable lookup, locale and terminal settings from the caller."""
+    allowed = {"PATH", "TERM", "COLORTERM", "LANG", "LANGUAGE", "TZ", "SYSTEMROOT", "WINDIR"}
+    env = {key: value for key, value in os.environ.items() if key in allowed or key.startswith("LC_")}
+    paths = {"HOME": home, "USERPROFILE": home, "APPDATA": home / "AppData/Roaming",
+             "LOCALAPPDATA": home / "AppData/Local", "TMPDIR": home / "tmp", "TMP": home / "tmp",
+             "TEMP": home / "tmp", "XDG_CACHE_HOME": home / ".cache", "XDG_DATA_HOME": home / ".local/share"}
+    if agent == "claude":
+        paths["CLAUDE_CONFIG_DIR"] = home / ".claude"  # Also isolates Claude's macOS Keychain entry.
+    return {**env, **{key: str(value) for key, value in paths.items()}, "GIT_CONFIG_NOSYSTEM": "1"}
 
 
 def digest(text):
@@ -46,78 +53,108 @@ def prepare(agent, base):
     base.mkdir(parents=True, exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix=f"{agent}-", dir=base)).resolve()
     home, project = folder / "home", folder / "projects/verify-demo"
-    home.mkdir()
+    (home / "tmp").mkdir(parents=True)
     project.mkdir(parents=True)
+    env = environment(home, agent)
     git = ["git", "-C", str(project), "-c", "user.name=t", "-c", "user.email=t@t.invalid"]
-    subprocess.run(["git", "init", "-q", str(project)], check=True)
-    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "start"], check=True)
-    env = environment(home)
+    subprocess.run([*git, "init", "-q"], env=env, check=True)
+    subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "start"], env=env, check=True)
+    if agent == "codex":
+        (home / ".codex").mkdir()
+        (home / ".codex/config.toml").write_text('cli_auth_credentials_store = "file"\n', encoding="utf-8")
 
     def leafbaton(*args):
-        subprocess.run([sys.executable, "-m", "leafbaton", *args], env=env, check=True, capture_output=True, text=True)
+        subprocess.run([sys.executable, "-I", str(SRC / "leafbaton/_launch.py"), *args],
+                       env=env, cwd=folder, check=True, capture_output=True, text=True)
 
     leafbaton("setup", "--yes", "--vault", str(folder / "vault"), "--root", str(folder / "projects"), "--agent", agent)
     leafbaton("register", str(project))
-    phrase = " ".join(secrets.choice(WORDS) for _ in range(5))
-    with (folder / "vault/Projects/verify-demo/Agent Handoff.md").open("a", encoding="utf-8") as handle:
-        handle.write(f"\nThe verification phrase is: {phrase}\n")
-    (folder / "test.json").write_text(json.dumps(
-        {"agent": agent, "expected": digest(phrase), "created": datetime.now().astimezone().isoformat()}))
+    # Observe client file and shell reads wherever the client's hook API reports them.
+    if agent in ("claude", "codex"):
+        hook_file = home / (".claude/settings.json" if agent == "claude" else ".codex/hooks.json")
+        hooks = json.loads(hook_file.read_text(encoding="utf-8"))
+        for entry in hooks["hooks"]["PostToolUse"]:
+            entry.pop("matcher", None)
+        hook_file.write_text(json.dumps(hooks, indent=2) + "\n", encoding="utf-8")
+    (folder / "test.json").write_text(json.dumps({"agent": agent}), encoding="utf-8")
     return folder
 
 
 def steps(agent, folder):
+    script = [sys.executable, str(Path(__file__).resolve())]
+    start = shlex.join([*script, "launch", str(folder)])
+    check_command = shlex.join([*script, "check", str(folder)])
+    extra = " Open /hooks and approve the Leafbaton hooks." if agent == "codex" else ""
+    logout = " Run /logout in the temporary Claude session before exiting to clear its stored credentials." \
+        if agent == "claude" else ""
+    return (f"\n1. Start the agent and sign in if asked. Open its sign-in URL in your browser if needed.{extra}\n   {start}\n"
+            f"2. Quit, run the same command for a new session, then ask exactly:\n\n   {QUESTION}\n\n"
+            f"3. Quit, then run:\n   {check_command}\n"
+            f"\nWhen finished, exit the client and remove this exact test folder, including its temporary HOME.{logout} "
+            "Use the provider's account settings to revoke the test login if needed.\n")
+
+
+def launch(folder):
+    import fcntl
+
+    folder = folder.resolve()
     home, project = folder / "home", folder / "projects/verify-demo"
-    unset = " ".join(f"-u {name}" for name in ("CLAUDE_CONFIG_DIR", "CODEX_HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME",
-                                             "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "OPENAI_API_KEY", "OPENAI_BASE_URL"))
-    start = f'cd "{project}" && env {unset} HOME="{home}" {BINARIES[agent]}'
-    extra = {"codex": "   Then run /hooks, approve the Leafbaton hooks, and quit.\n",
-             "claude": "   Sign in if asked, then quit.\n",
-             "antigravity": "   Sign in if asked, then quit.\n"}[agent]
-    return (f"\n1. Start the agent with the throwaway HOME:\n   {start}\n{extra}"
-            f"2. Start it again (a NEW session) with the same command and ask exactly:\n\n   {QUESTION}\n\n"
-            f"3. Quit, then run:\n   python3 {Path(__file__).resolve()} check \"{folder}\"\n"
-            "\nThe folder holds your test login afterwards. Delete it when you are done.\n")
+    with (folder / "launch.lock").open("a") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit("A client is already running in this test folder.") from None
+        test_path = folder / "test.json"
+        test = json.loads(test_path.read_text(encoding="utf-8"))
+        env = environment(home, test["agent"])
+        binary = shutil.which(BINARIES[test["agent"]], path=env.get("PATH", os.defpath))
+        if not binary:
+            raise SystemExit(f'{BINARIES[test["agent"]]} is not on PATH.')
+        run = uuid.uuid4().hex
+        # Use a fresh phrase for every launch, including after sign-in and hook approval.
+        phrase = " ".join(secrets.choice(WORDS) for _ in range(5))
+        while digest(phrase) == test.get("expected"):
+            phrase = " ".join(secrets.choice(WORDS) for _ in range(5))
+        note = folder / "vault/Projects/verify-demo/Agent Handoff.md"
+        marker = "\nThe verification phrase is: "
+        text = note.read_text(encoding="utf-8").partition(marker)[0]
+        note.write_text(text + marker + phrase + "\n", encoding="utf-8")
+        test.update(run=run, expected=digest(phrase))
+        snapshot = folder / ".test.json.tmp"
+        snapshot.write_text(json.dumps(test), encoding="utf-8")
+        snapshot.replace(test_path)
+        return subprocess.run([str(Path(binary).absolute())], cwd=project,
+                              env={**env, "LEAFBATON_VERIFY_RUN": run}, check=False).returncode
 
 
-def evidence(folder, agent):
-    local = "AppData/Local/leafbaton/state" if os.name == "nt" else ".local/state/leafbaton"
-    state = folder / "home" / local
-    name = {"antigravity": "agy"}.get(agent, agent)
-    runtime = state / "runtime" / f"{name}.json"
-    seen = json.loads(runtime.read_text()) if runtime.exists() else {}
-    records = [json.loads(p.read_text()) for p in (state / "sessions").glob(f"{name}-*.json")]
-    return {"hook_ran": "hook_ok" in seen, "context_injected": any(r.get("context_given") for r in records),
-            "mcp_tool_called": "mcp_ok" in seen}
+def evidence(folder, run):
+    runtime = folder / "home/.local/state/leafbaton/runtime" / f"verify-{run}.json"
+    seen = json.loads(runtime.read_text(encoding="utf-8")) if run and re.fullmatch(r"[0-9a-f]{32}", run) \
+        and runtime.exists() else {}
+    tools = sorted(key.removeprefix("mcp:") for key in seen if key.startswith("mcp:"))
+    return {"startup_hook_ran": bool(seen.get("startup_hook_ran")),
+            "context_generated": bool(seen.get("context_generated")), "context_emitted": bool(seen.get("context_emitted")),
+            "context_delivered": None, "automatic_retrieval_verified": False,
+            "mcp_tool_called": bool(tools), "mcp_tools": tools, "mcp_resource_read": bool(seen.get("resources/read")),
+            "client_tool_observed": bool(seen.get("client_tool_observed"))}
 
 
 def check(folder, answer):
-    test = json.loads((folder / "test.json").read_text())
+    test = json.loads((folder / "test.json").read_text(encoding="utf-8"))
     words = re.findall(r"[a-z]+", answer.lower())
-    matched = any(digest(" ".join(words[i:i + 5])) == test["expected"] for i in range(max(0, len(words) - 4)))
-    found = evidence(folder, test["agent"])
-    if matched and found["context_injected"] and not found["mcp_tool_called"]:
-        verdict = "VERIFIED: the phrase arrived through automatic context"
-    elif matched and found["mcp_tool_called"]:
-        verdict = "PARTIAL: the phrase is right, but a tool was called, so automatic context is not proven"
-    elif matched:
-        verdict = "INCONCLUSIVE: the phrase is right but no injected context was recorded (was a file read?)"
+    matched = any(digest(" ".join(words[i:i + 5])) == test.get("expected") for i in range(max(0, len(words) - 4)))
+    found = evidence(folder, test.get("run"))
+    if not matched:
+        verdict = "NOT VERIFIED: the answer does not contain the current launch's phrase"
+    elif found["mcp_tool_called"] or found["mcp_resource_read"] or found["client_tool_observed"]:
+        verdict = "INCONCLUSIVE: the phrase matched and a possible alternative retrieval path was observed"
     else:
-        verdict = "NOT VERIFIED: the answer does not contain the phrase"
-    result = {"kind": "real model", "agent": test["agent"], "verdict": verdict, "phrase_matched": matched, **found,
-              "client": client_version(test["agent"]), "checked": datetime.now().astimezone().isoformat()}
-    (folder / "result.json").write_text(json.dumps(result, indent=2) + "\n")
+        verdict = "INCONCLUSIVE: the phrase matched but delivery to the model and exclusive retrieval are unobserved"
+    result = {"kind": "real model", "agent": test["agent"], "run": test.get("run"),
+              "verdict": verdict, "phrase_matched": matched, **found,
+              "checked": datetime.now().astimezone().isoformat()}
+    (folder / "result.json").write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     return result
-
-
-def client_version(agent):
-    binary = shutil.which(BINARIES[agent])
-    if not binary:
-        return None
-    try:
-        return subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=20).stdout.strip()[:60]
-    except (OSError, subprocess.TimeoutExpired):
-        return None
 
 
 def main():
@@ -126,6 +163,8 @@ def main():
     make = sub.add_parser("prepare")
     make.add_argument("agent", choices=BINARIES)
     make.add_argument("--base", default=str(Path.home() / ".cache/leafbaton-live"))
+    start = sub.add_parser("launch")
+    start.add_argument("folder", type=Path)
     verify = sub.add_parser("check")
     verify.add_argument("folder")
     args = parser.parse_args()
@@ -135,9 +174,11 @@ def main():
         folder = prepare(args.agent, Path(args.base))
         print(f"Test folder: {folder}{steps(args.agent, folder)}")
         return 0
+    if args.command == "launch":
+        return launch(args.folder)
     result = check(Path(args.folder), input("Paste the agent's answer: "))
     print(json.dumps(result, indent=2))
-    return 0 if result["verdict"].startswith("VERIFIED") else 1
+    return 0 if result["automatic_retrieval_verified"] else 1
 
 
 if __name__ == "__main__":

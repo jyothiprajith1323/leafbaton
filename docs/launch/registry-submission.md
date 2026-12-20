@@ -29,9 +29,29 @@ Nothing here has been published. `server.json` passes `mcp-publisher validate` (
 2. Set the date in `CHANGELOG.md`; `python3 scripts/check_versions.py v0.1.0a2` must pass.
 3. `git tag v0.1.0a2 && git push origin v0.1.0a2`
 4. In the Actions run, approve the `pypi` deployment.
-5. The workflow builds, creates the GitHub pre-release, publishes to PyPI, then publishes `server.json` to the registry using GitHub's identity for this repository.
+5. After the build and tests pass, the GitHub prerelease and PyPI jobs can run independently. The PyPI job requires its variable
+   and environment approval. The MCP Registry job requires a successful PyPI job and its own variable. It checks the publisher
+   archive's SHA-256, validates `server.json`, signs in with GitHub OIDC and retries publication while PyPI propagates the files.
 
-A PyPI version can never be uploaded twice. If something is wrong, yank it and release `0.1.0a3`.
+The 0.1.0a2 GitHub release carries the wheel, sdist, skill archive and `SHA256SUMS`. The [current manual](../guide/01-introduction.md)
+is distributed as Markdown in the repository and sdist. The [standalone PDF from 0.1.0a1](https://github.com/jyothiprajith1323/leafbaton/releases/download/v0.1.0a1/leafbaton-manual.pdf)
+remains available on its original GitHub release.
+
+## Recover from partial publication
+
+Keep the original tag and use the original run's `dist` and `extra` artifacts. Put them in one directory and run
+`sha256sum --strict -c SHA256SUMS` before uploading anything. Compare existing asset names and SHA-256 digests with that manifest
+and the hashes returned by PyPI for the exact version.
+
+- **GitHub failed, PyPI succeeded.** Rerun the GitHub job only if the release does not exist. If it exists with missing assets, upload
+  only the missing originals after verifying the assets already there. A checksum mismatch requires investigation before changing
+  either release.
+- **GitHub succeeded, PyPI failed.** Fix the trusted publisher or approval and rerun the PyPI job if PyPI received no files.
+  If it accepted only one file, upload only the missing original through the approved PyPI publication path. PyPI does not allow
+  filename reuse. If an accepted distribution has incorrect contents, yank the version and release a new version.
+- **PyPI succeeded, MCP Registry failed or was skipped.** Verify that both PyPI files are available, that their hashes match and that
+  the PyPI description contains `mcp-name: io.github.jyothiprajith1323/leafbaton`. Check whether the registry already lists the
+  exact version. If absent, rerun only the registry job when eligible or use the procedure below.
 
 ## Verify
 
@@ -42,7 +62,8 @@ pipx install leafbaton==0.1.0a2
 curl -s "https://registry.modelcontextprotocol.io/v0.1/servers?search=io.github.jyothiprajith1323/leafbaton"
 ```
 
-The last command must list the server with version `0.1.0a2` and package `leafbaton`. Then change the install instructions in the README, the manual and the website to use the PyPI name.
+Download the GitHub release assets into one directory and run `sha256sum --strict -c SHA256SUMS`.
+The registry query must list the server with version `0.1.0a2` and package `leafbaton`. Then change the install instructions in the README, the manual and the website to use the PyPI name.
 
 ## If the registry job fails
 
