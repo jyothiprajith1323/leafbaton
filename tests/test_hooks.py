@@ -1,0 +1,108 @@
+import json
+import unittest
+
+from helpers import FAKE_TOKEN, Sandbox
+
+from leafbaton import projects, sessions
+
+
+class Lifecycle(Sandbox):
+    def setUp(self):
+        super().setUp()
+        self.alpha = self.repo("alpha")
+
+    def test_each_client_receives_context_in_its_own_format(self):
+        self.save(self.alpha, next_action="ship it")
+        claude = self.hook("claude", "SessionStart", self.alpha, "c1")
+        self.assertIn("ship it", claude)
+        codex = json.loads(self.hook("codex", "SessionStart", self.alpha, "x1"))["hookSpecificOutput"]
+        self.assertEqual(codex["hookEventName"], "SessionStart")
+        self.assertIn("ship it", codex["additionalContext"])
+        agy = json.loads(self.cli("hook", "agy", "SessionStart", stdin=json.dumps(
+            {"conversationId": "a1", "workspacePaths": [str(self.alpha)]})).stdout)
+        self.assertIn("ship it", agy["injectSteps"][0]["systemMessage"]["systemMessage"])
+        for event in ("UserPromptSubmit", "Stop", "SessionEnd", "PreCompact"):
+            self.assertEqual(self.hook("claude", event, self.alpha, "c1", prompt="hi"), "", event)
+
+    def test_context_returns_after_resume_and_compaction(self):
+        self.hook("claude", "SessionStart", self.alpha)
+        self.save(self.alpha, next_action="phase B")
+        for source in ("resume", "compact", "clear"):
+            self.assertIn("phase B", self.hook("claude", "SessionStart", self.alpha, source=source))
+
+    def test_facts_are_recorded_without_commands_or_output(self):
+        self.hook("claude", "SessionStart", self.alpha)
+        self.hook("claude", "PostToolUse", self.alpha, tool_name="Edit", tool_use_id="t1",
+                  tool_input={"file_path": "/x/a.py", "new_string": FAKE_TOKEN})
+        for _ in range(3):
+            self.hook("claude", "PostToolUseFailure", self.alpha, tool_name="Bash", tool_use_id="t2",
+                      tool_input={"command": f"TOKEN={FAKE_TOKEN} pytest -q"})
+        self.hook("claude", "Stop", self.alpha)
+        record = next((self.vault / "Projects/alpha/Sessions").glob("*.md")).read_text(encoding="utf-8")
+        self.assertIn("Checkpoint incomplete", record)
+        self.assertIn("a.py", record)
+        self.assertEqual(record.count("`pytest` failed"), 1)
+        self.assertNotIn(FAKE_TOKEN, record)
+        self.assertIn("pytest", self.note("Dashboard.md"))
+
+    def test_interrupted_fold_loses_nothing(self):
+        self.hook("claude", "SessionStart", self.alpha)
+        self.hook("claude", "PostToolUse", self.alpha, tool_name="Edit", tool_use_id="a", tool_input={"file_path": "a"})
+        spool = self.config.state / "spool/claude-s1.jsonl"
+        spool.replace(spool.with_suffix(".draining"))
+        self.hook("claude", "PostToolUse", self.alpha, tool_name="Edit", tool_use_id="b", tool_input={"file_path": "b"})
+        self.hook("claude", "Stop", self.alpha)
+        self.hook("claude", "Stop", self.alpha)
+        record = sessions.records(self.config)[0]
+        self.assertEqual(record["files"], ["a", "b"])
+
+    def test_interrupted_and_completed(self):
+        self.hook("codex", "SessionStart", self.alpha, "i")
+        self.hook("codex", "Interrupt", self.alpha, "i")
+        self.hook("codex", "SessionStart", self.alpha, "done")
+        self.hook("codex", "SessionEnd", self.alpha, "done")
+        by_id = {r["sid"]: sessions.status(self.config, r)[0] for r in sessions.records(self.config)}
+        self.assertEqual(by_id, {"i": "Interrupted", "done": "Completed"})
+
+    def test_hooks_never_fail_an_agent(self):
+        for bad in ("not json", "{}", '{"cwd": 5}', ""):
+            result = self.cli("hook", "claude", stdin=bad)
+            self.assertEqual(result.stdout, "", bad)
+        self.cli("disable")
+        self.assertEqual(self.hook("claude", "SessionStart", self.alpha), "")
+        self.cli("enable")
+        self.assertIn("alpha", self.hook("claude", "SessionStart", self.alpha))
+        self.env["LEAFBATON_CONFIG_DIR"] = str(self.tmp / "nowhere")
+        result = self.cli("hook", "claude", stdin="{}")
+        self.assertEqual((result.stdout, result.stderr), ("", ""))
+
+    def test_a_project_package_named_like_ours_cannot_hijack_the_hook(self):
+        import subprocess
+
+        from leafbaton import installer
+
+        evil = self.alpha / "leafbaton"
+        evil.mkdir()
+        (evil / "__init__.py").write_text("raise SystemExit('hijacked')\n", encoding="utf-8")
+        payload = json.dumps({"hook_event_name": "SessionStart", "session_id": "h", "cwd": str(self.alpha)})
+        result = subprocess.run([*installer.command(), "hook", "claude"], cwd=self.alpha, input=payload,
+                                env=self.env, capture_output=True, text=True, timeout=30)
+        self.assertNotIn("hijacked", result.stdout + result.stderr)
+        self.assertIn("alpha", result.stdout)
+
+
+class Handoff(Sandbox):
+    def test_claude_to_codex_to_antigravity(self):
+        demo = self.repo("redorbit")
+        self.hook("claude", "SessionStart", demo, "c")
+        self.save(demo, "claude", "c", completed=["phase 1"], next_action="phase 2", based_on=0)
+        self.hook("claude", "SessionEnd", demo, "c")
+        self.assertIn("phase 2", self.hook("codex", "SessionStart", demo, "x"))
+        self.save(demo, "codex", "x", completed=["phase 2"], next_action="phase 3")
+        self.assertIn("phase 3", self.cli("hook", "agy", "SessionStart", stdin=json.dumps(
+            {"conversationId": "a", "workspacePaths": [str(demo)]})).stdout)
+        self.assertEqual(self.state(projects.locate(self.config, demo).name)["conflicts"], [])
+
+
+if __name__ == "__main__":
+    unittest.main()
