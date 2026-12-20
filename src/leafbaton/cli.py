@@ -119,9 +119,13 @@ def setup(args):
                          "Install it first: uv tool install git+https://github.com/jyothiprajith1323/leafbaton")
     if args.dry_run:
         chosen = args.agent or installer.detected()
+        try:
+            current = configuration.load()
+        except configuration.NotConfigured:
+            current = None
         for name in chosen:
             print(f"\n# {installer.AGENTS.get(name, (name,))[0]}")
-            for edit in installer.plan(name):
+            for edit in installer.plan(name, current):
                 print(edit.diff() or f"(no change: {edit.path})")
         print("\nDry run: nothing was written.")
         return 0
@@ -142,7 +146,7 @@ def setup(args):
     done = []
     for name in chosen:
         try:
-            edits = installer.plan(name)
+            edits = installer.plan(name, settings)
             changed = [e for e in edits if e.changed]
             print(f"\n# {installer.AGENTS[name][0]}")
             for edit in changed:
@@ -232,10 +236,15 @@ def doctor(settings):
                 for e in installer.missing(path, item["entries"])]
         last = lambda key: f"{seen[key]['at'][:19]} ({seen[key]['what']})" if key in seen else "none observed"
         state = "no" if name not in installed else "INCOMPLETE: run setup again" if gone else "yes"
-        ok &= not gone
+        dead = [p for item in installed.get(name, {}).values() for p in installer.dead_paths(item["entries"])]
+        if dead and not gone:
+            state = "BROKEN: run setup again"
+        ok &= not gone and not dead
         print(f"{label}\n  configured by setup    {state}")
         for line in gone:
             print(f"    missing: {line}")
+        for line in sorted(set(dead)):
+            print(f"    no such file: {line}")
         print(f"  integration            {'lifecycle hooks and MCP' if automatic else 'MCP and instructions'}")
         print(f"  last MCP call          {last('mcp_ok')}")
         if automatic:
@@ -273,11 +282,15 @@ def main(argv=None):
             flag.touch() if command == "disable" else flag.unlink(missing_ok=True)
             print(f"Leafbaton hooks and writes {command}d")
             return 0
-        settings = configuration.load()
         if command == "mcp":
             from . import mcp
 
+            try:
+                settings = configuration.load()
+            except configuration.NotConfigured:
+                settings = None  # still answer, so the client can show why the tools do not work yet
             return mcp.serve(settings, args.read_only, args.project)
+        settings = configuration.load()
         if command in ("status", "projects", "sessions"):
             return report(settings, command)
         if command == "doctor":

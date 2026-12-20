@@ -3,6 +3,7 @@ import json
 import sys
 
 from . import __version__, context, memory, projects, search, sessions, storage
+from . import config as configuration
 from .safety import clean
 
 INSTRUCTIONS = ("Shared project memory across coding agents. Before substantial work call get_context with your "
@@ -64,9 +65,22 @@ WRITERS = {"save_checkpoint", "write_note", "update_section"}
 
 class Server:
     def __init__(self, config, read_only=False, only=None):
-        self.config = config
-        config.read_only = config.read_only or read_only
+        self.config, self.read_only = config, read_only
+        if config:
+            config.read_only = config.read_only or read_only
         self.only = only  # restrict every call to this project
+
+    def configured(self):
+        """Load late, so running `leafbaton init` takes effect without restarting the client."""
+        if not self.config:
+            try:
+                self.config = configuration.load()
+            except configuration.NotConfigured:
+                raise ValueError("Leafbaton is not set up on this machine yet. Ask the user to run "
+                                 "`leafbaton init` (or `uvx leafbaton init`) and name the folder that holds "
+                                 "their projects.") from None
+            self.config.read_only = self.config.read_only or self.read_only
+        return self.config
 
     def project(self, args, create=False):
         if args.get("path"):
@@ -82,10 +96,11 @@ class Server:
         return found
 
     def tools(self):
-        return [t for t in TOOLS if not (self.config.read_only and t["name"] in WRITERS)]
+        read_only = self.read_only or bool(self.config and self.config.read_only)
+        return [t for t in TOOLS if not (read_only and t["name"] in WRITERS)]
 
     def call(self, name, args):
-        if self.config.disabled:
+        if self.configured().disabled:
             raise ValueError("Leafbaton is disabled (`leafbaton enable` turns it back on)")
         if name not in {t["name"] for t in self.tools()}:
             raise ValueError("unknown tool, or not available in read-only mode")
@@ -169,6 +184,8 @@ class Server:
                                       args["content"], args["base_revision"])
 
     def resources(self):
+        if not self.config:
+            return []
         names = [p.name for p in projects.every(self.config) if self.only in (None, p.name)]
         from urllib.parse import quote
 
